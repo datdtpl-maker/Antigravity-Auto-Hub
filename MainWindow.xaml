@@ -204,8 +204,8 @@
     </Style>
     <DataTemplate x:Key="QuotaRing">
       <Grid Width="48" Height="48" ToolTip="{Binding Hint}" AutomationProperties.Name="{Binding Accessible}">
-        <Ellipse Width="40" Height="40" Stroke="{DynamicResource RingTrack}" StrokeThickness="4.2" StrokeDashArray="{Binding Dash}"/>
-        <Path Data="{Binding Geometry}" Stroke="{Binding Color}" StrokeThickness="4.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Ellipse Width="44" Height="44" Stroke="{DynamicResource RingTrack}" StrokeThickness="4" StrokeDashArray="{Binding Dash}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Path Data="{Binding Geometry}" Stroke="{Binding Color}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
         <TextBlock Text="{Binding Text}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding Color}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Grid>
     </DataTemplate>
@@ -425,10 +425,24 @@
                         <DataGridTemplateColumn Header="THAO TÁC" HeaderStyle="{StaticResource CenteredHeader}" Width="166" CanUserSort="False">
                           <DataGridTemplateColumn.CellTemplate><DataTemplate>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                              <Button Tag="Details" Content="&#xE946;" FontFamily="Segoe MDL2 Assets" Style="{StaticResource ModernBtn}" Padding="8,6" Margin="0,0,5,0" ToolTip="Chi tiết quota tất cả model" AutomationProperties.Name="Chi tiết quota tất cả model"/>
-                              <Button Tag="Switch" Content="Chuyển" IsEnabled="{Binding CanSwitch}" Visibility="{Binding SwitchVisibility}" Style="{StaticResource ModernBtn}" Padding="10,6" Margin="0,0,5,0" ToolTip="Chuyển khi IDE rảnh và đủ quota"/>
-                              <Button Tag="Verify" Content="Xác minh" Visibility="{Binding VerifyVisibility}" Style="{StaticResource ModernBtn}" Padding="8,6" Margin="0,0,5,0"/>
-                              <Button Tag="Delete" Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" Style="{StaticResource DangerBtn}" Padding="8,6" ToolTip="Xóa tài khoản" AutomationProperties.Name="Xóa tài khoản"/>
+                              <Button Tag="Details" Style="{StaticResource ModernBtn}" Width="34" Height="34" MinHeight="34" Padding="0" Margin="0,0,6,0" ToolTip="Chi tiết quota tất cả model" AutomationProperties.Name="Chi tiết quota tất cả model">
+                                <Viewbox Width="16" Height="16">
+                                  <Canvas Width="24" Height="24">
+                                    <Ellipse Width="20" Height="20" Canvas.Left="2" Canvas.Top="2" Stroke="{DynamicResource FgHeader}" StrokeThickness="2"/>
+                                    <Ellipse Width="2.6" Height="2.6" Canvas.Left="10.7" Canvas.Top="6.8" Fill="{DynamicResource FgHeader}"/>
+                                    <Path Data="M 12,11.2 L 12,17" Stroke="{DynamicResource FgHeader}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                  </Canvas>
+                                </Viewbox>
+                              </Button>
+                              <Button Tag="Switch" Content="Chuyển" IsEnabled="{Binding CanSwitch}" Visibility="{Binding SwitchVisibility}" Style="{StaticResource ModernBtn}" MinHeight="34" Height="34" Padding="12,0" Margin="0,0,6,0" ToolTip="Chuyển khi IDE rảnh và đủ quota"/>
+                              <Button Tag="Verify" Content="Xác minh" Visibility="{Binding VerifyVisibility}" Style="{StaticResource ModernBtn}" MinHeight="34" Height="34" Padding="10,0" Margin="0,0,6,0"/>
+                              <Button Tag="Delete" Style="{StaticResource DangerBtn}" Width="34" Height="34" MinHeight="34" Padding="0" ToolTip="Xóa tài khoản" AutomationProperties.Name="Xóa tài khoản">
+                                <Viewbox Width="15" Height="15">
+                                  <Canvas Width="24" Height="24">
+                                    <Path Data="M 4,7 L 20,7 M 9,7 L 9,4.5 C 9,3.7 9.7,3 10.5,3 L 13.5,3 C 14.3,3 15,3.7 15,4.5 L 15,7 M 6.5,7 L 7.5,19.5 C 7.6,20.4 8.3,21 9.2,21 L 14.8,21 C 15.7,21 16.4,20.4 16.5,19.5 L 17.5,7 M 10,11 L 10,17 M 14,11 L 14,17" Stroke="#EF4444" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                  </Canvas>
+                                </Viewbox>
+                              </Button>
                             </StackPanel>
                           </DataTemplate></DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
