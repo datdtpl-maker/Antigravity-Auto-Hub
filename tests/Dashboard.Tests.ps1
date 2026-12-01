@@ -56,7 +56,7 @@ try {
     $selectedRow=ConvertTo-HubAccount $selectedFixture '' 'Claude Sonnet 5.5 Medium'
     Assert (-not $selectedRow.CanSwitch -and $selectedRow.StateKey -eq 'Unknown') 'Missing selected model access disables manual target action without inventing quota'
     $quotaColumns=@($accountsContainer.Columns|Where-Object SortMemberPath -match 'Ring.Value'|ForEach-Object {$_.SortMemberPath})
-    Assert (($quotaColumns -join ',') -eq 'FiveRing.Value,WeekRing.Value,FlashRing.Value,NeonRing.Value,CarbonRing.Value,HydrogenRing.Value,OpusRing.Value,SonnetRing.Value') 'Current active Gemini and Claude model columns are displayed without removed legacy columns'
+    Assert (($quotaColumns -join ',') -eq 'FiveRing.Value,WeekRing.Value,NeonRing.Value,CarbonRing.Value,HydrogenRing.Value,OpusRing.Value,SonnetRing.Value') 'Current active Gemini and Claude model columns are displayed without removed legacy columns'
     Assert ($accountsContainer.Items[0].NeonRing.Value -eq 76 -and $unknown.NeonRing.Dash -eq '2,2') 'Neon displays reported quota and a dashed ring when missing'
     Assert ($selectedRow.QuotaDetails.Contains("Orchestrator (Neon): $(Get-HubText ModelUnknown)")) 'Details show missing Orchestrator quota without copying the planner quota'
     $window.FindName('FilterReady').IsChecked=$true
