@@ -72,3 +72,7 @@ Assert (($quota|ConvertTo-Json -Depth 6) -notmatch 'PRIVATE_SENTINEL') 'Failed A
 $script:summaryFails=$false;$script:catalogCalls=0
 $quota=Get-AccountQuotaInfo 'fixture.json'
 Assert ($quota.Success -and $script:catalogCalls -eq 0) 'Rotation-only scans avoid extra full catalog calls'
+Assert ((ConvertTo-ModelDisplayName 'gemini-4-carbon-medium') -eq 'Gemini 4 Carbon (Medium)') 'Maps Gemini 4 Carbon effort variant'
+Assert ((ConvertTo-ModelDisplayName 'gemini-4-hydrogen-tiered-high') -eq 'Gemini 4 Hydrogen (High)') 'Maps Gemini 4 Hydrogen tiered variant'
+Assert ((ConvertTo-ModelDisplayName 'claude-opus-5-5-medium') -eq 'Claude Opus 5.5 (Medium)') 'Maps Claude Opus 5.5 variant'
+Assert ((ConvertTo-ModelDisplayName 'claude-sonnet-5-5-high') -eq 'Claude Sonnet 5.5 (High)') 'Maps Claude Sonnet 5.5 variant'

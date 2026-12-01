@@ -44,7 +44,7 @@ function getModelQuotaFamily(id, name) {
 function convertToModelDisplayName(modelId) {
   if (!modelId) return '';
   const id = String(modelId).trim();
-  let m = id.match(/^gemini-4-(neon|argon|hydrogen)-(xhigh|high|medium|low)$/i);
+  let m = id.match(/^gemini-4-(neon|argon|hydrogen|carbon)-(?:tiered-)?(xhigh|high|medium|low)$/i);
   if (m) {
     const fam = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
     const eff = m[2].toLowerCase() === 'xhigh' ? 'XHigh' : m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
@@ -57,6 +57,12 @@ function convertToModelDisplayName(modelId) {
     return `Gemini 3.8 Flash (${eff})`;
   }
   if (/^gemini-3-flash$/i.test(id)) return 'Gemini 3 Flash';
+  m = id.match(/^claude-(opus|sonnet)-(\d+)-(\d+)-(low|medium|high)$/i);
+  if (m) {
+    const fam = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    const eff = m[4][0].toUpperCase() + m[4].slice(1).toLowerCase();
+    return `Claude ${fam} ${m[2]}.${m[3]} (${eff})`;
+  }
   if (/^claude-opus-4-6/i.test(id)) return 'Claude Opus 4.6 (Thinking)';
   if (/^claude-sonnet-4-6/i.test(id)) return 'Claude Sonnet 4.6 (Thinking)';
   if (/^gpt-oss-120b-medium$/i.test(id)) return 'GPT-OSS 120B (Medium)';

@@ -163,7 +163,7 @@ function ConvertTo-ModelDisplayName {
     param([string]$ModelId)
     if (-not $ModelId) { return '' }
     $id = $ModelId.Trim()
-    if ($id -match '^(?i)gemini-4-(neon|argon|hydrogen)-(xhigh|high|medium|low)$') {
+    if ($id -match '^(?i)gemini-4-(neon|argon|hydrogen|carbon)-(?:tiered-)?(xhigh|high|medium|low)$') {
         $fam = $Matches[1].Substring(0,1).ToUpperInvariant() + $Matches[1].Substring(1).ToLowerInvariant()
         $eff = if ($Matches[2] -ieq 'xhigh') { 'XHigh' } else { $Matches[2].Substring(0,1).ToUpperInvariant() + $Matches[2].Substring(1).ToLowerInvariant() }
         return "Gemini 4 $fam ($eff)"
@@ -174,6 +174,11 @@ function ConvertTo-ModelDisplayName {
         return "Gemini 3.8 Flash ($eff)"
     }
     if ($id -match '^(?i)gemini-3-flash$') { return 'Gemini 3 Flash' }
+    if ($id -match '^(?i)claude-(opus|sonnet)-(\d+)-(\d+)-(low|medium|high)$') {
+        $fam = $Matches[1].Substring(0,1).ToUpperInvariant() + $Matches[1].Substring(1).ToLowerInvariant()
+        $eff = $Matches[4].Substring(0,1).ToUpperInvariant() + $Matches[4].Substring(1).ToLowerInvariant()
+        return "Claude $fam $($Matches[2]).$($Matches[3]) ($eff)"
+    }
     if ($id -match '^(?i)claude-opus-4-6') { return 'Claude Opus 4.6 (Thinking)' }
     if ($id -match '^(?i)claude-sonnet-4-6') { return 'Claude Sonnet 4.6 (Thinking)' }
     if ($id -match '^(?i)gpt-oss-120b-medium$') { return 'GPT-OSS 120B (Medium)' }

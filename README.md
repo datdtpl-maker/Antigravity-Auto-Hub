@@ -10,10 +10,10 @@
 ## Tính năng chính
 
 - **Dashboard trực quan (WPF, không cần cài thêm thư viện):** Hiển thị toàn bộ pool tài khoản với gói (**Free / Pro / Ultra**), tìm kiếm, bộ lọc trạng thái, sắp xếp theo cột và nhật ký xoay.
-- **Theo dõi đầy đủ từng dòng model:**
+- **Theo dõi đầy đủ từng dòng model hiện hành:**
   - **Hạn mức chung:** `Gemini 5 giờ`, `Gemini Tuần`
-  - **Nhóm Gemini:** `Gemini Flash`, `Gemini Neon`, `Gemini Argon`, `Gemini Hydrogen`, `Gemini Carbon`
-  - **Nhóm Claude & GPT:** `Claude Opus`, `Claude Sonnet`, `GPT-OSS 120B`
+  - **Nhóm Gemini:** `Gemini 3 Flash`, `Gemini 4 Neon`, `Gemini 4 Carbon`, `Gemini 4 Hydrogen`
+  - **Nhóm Claude:** `Claude Opus 5.5`, `Claude Sonnet 5.5`
 - **Phân biệt rõ trạng thái quota:**
   - **Phần trăm (`0%` – `100%`):** Quota thực tế do Google trả về (`0%` là hết quota thật).
   - **Vòng nét đứt (`—`):** Model chưa được cấp quyền / bị tắt (`disabled: true`, ví dụ *Carbon Unavailable*) hoặc chưa có dữ liệu. Rê chuột vào vòng tròn hoặc bấm **ⓘ** để xem chi tiết từng biến thể và thời điểm reset.

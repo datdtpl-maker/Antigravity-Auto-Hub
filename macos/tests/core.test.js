@@ -66,7 +66,11 @@ test('convertAccountPlan recognizes Free, Pro, Ultra', () => {
 test('convertToModelDisplayName maps raw transcript IDs accurately', () => {
   assert.strictEqual(convertToModelDisplayName('gemini-4-neon-medium'), 'Gemini 4 Neon (Medium)');
   assert.strictEqual(convertToModelDisplayName('gemini-4-neon-xhigh'), 'Gemini 4 Neon (XHigh)');
-  assert.strictEqual(convertToModelDisplayName('gemini-3.8-flash-high'), 'Gemini 3.8 Flash (High)');
+  assert.strictEqual(convertToModelDisplayName('gemini-4-carbon-medium'), 'Gemini 4 Carbon (Medium)');
+  assert.strictEqual(convertToModelDisplayName('gemini-4-hydrogen-tiered-high'), 'Gemini 4 Hydrogen (High)');
+  assert.strictEqual(convertToModelDisplayName('gemini-3-flash'), 'Gemini 3 Flash');
+  assert.strictEqual(convertToModelDisplayName('claude-opus-5-5-medium'), 'Claude Opus 5.5 (Medium)');
+  assert.strictEqual(convertToModelDisplayName('claude-sonnet-5-5-high'), 'Claude Sonnet 5.5 (High)');
   assert.strictEqual(convertToModelDisplayName('claude-sonnet-4-6'), 'Claude Sonnet 4.6 (Thinking)');
 });
 

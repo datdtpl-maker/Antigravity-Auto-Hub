@@ -78,14 +78,12 @@ function renderAccounts() {
       <td><span class="badge-plan ${escapeHtml(a.Plan)}">${escapeHtml(a.Plan)}</span></td>
       <td>${renderSvgRing(a.Gemini5H, a.Gemini5H >= 0 ? 'Available' : 'Unknown', 'Quota Gemini 5 giờ')}</td>
       <td>${renderSvgRing(a.GeminiWeekly, a.GeminiWeekly >= 0 ? 'Available' : 'Unknown', 'Quota Gemini Tuần')}</td>
-      <td>${renderSvgRing(a.Rings.Flash.remaining, a.Rings.Flash.status, 'Gemini Flash')}</td>
+      <td>${renderSvgRing(a.Rings.Flash.remaining, a.Rings.Flash.status, 'Gemini 3 Flash')}</td>
       <td>${renderSvgRing(a.Rings.Neon.remaining, a.Rings.Neon.status, 'Gemini 4 Neon')}</td>
-      <td>${renderSvgRing(a.Rings.Argon.remaining, a.Rings.Argon.status, 'Gemini 4 Argon')}</td>
-      <td>${renderSvgRing(a.Rings.Hydrogen.remaining, a.Rings.Hydrogen.status, 'Gemini 4 Hydrogen')}</td>
       <td>${renderSvgRing(a.Rings.Carbon.remaining, a.Rings.Carbon.status, 'Gemini 4 Carbon')}</td>
-      <td>${renderSvgRing(a.Rings.Opus.remaining, a.Rings.Opus.status, 'Claude Opus')}</td>
-      <td>${renderSvgRing(a.Rings.Sonnet.remaining, a.Rings.Sonnet.status, 'Claude Sonnet')}</td>
-      <td>${renderSvgRing(a.Rings.GptOss.remaining, a.Rings.GptOss.status, 'GPT-OSS 120B')}</td>
+      <td>${renderSvgRing(a.Rings.Hydrogen.remaining, a.Rings.Hydrogen.status, 'Gemini 4 Hydrogen')}</td>
+      <td>${renderSvgRing(a.Rings.Opus.remaining, a.Rings.Opus.status, 'Claude Opus 5.5')}</td>
+      <td>${renderSvgRing(a.Rings.Sonnet.remaining, a.Rings.Sonnet.status, 'Claude Sonnet 5.5')}</td>
       <td class="col-act">
         <div class="act-btns">
           <button class="btn-outline" data-detail="${escapeHtml(a.AccountName)}" title="Xem chi tiết quota">i</button>

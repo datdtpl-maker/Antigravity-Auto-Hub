@@ -64,7 +64,7 @@ function Get-HubQuotaDetails {
     }
     if(-not @($Account.ModelQuotas).Count){$lines+=Get-HubText ModelMissing}
     $modelKeys=@($Account.ModelQuotas | ForEach-Object {Get-ModelSelectionKey $_.Name})
-    foreach($planner in @('Neon','Argon','Carbon')){
+    foreach($planner in @('Neon','Carbon','Hydrogen')){
         $name="Orchestrator ($planner)"
         if($modelKeys -notcontains (Get-ModelSelectionKey $name)){$lines+="${name}: $(Get-HubText ModelUnknown)"}
     }
