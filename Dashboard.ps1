@@ -256,33 +256,37 @@ function Set-HubTheme {
     $script:HubCurrentTheme = if ($isAmoled) { 'Amoled' } else { 'Light' }
     $palette = if ($isAmoled) {
         @{
-            BgWindow='#000000'; BgSurface='#0A0A0A'; BgSurfaceAlt='#121212'; BgSurfaceHover='#1A1A1A'
-            BgActiveRow='#052E2B'; BgSelectedRow='#0F172A'; BgFocusCell='#08332E'
-            BgPillBar='#141414'; BgPillActive='#262626'; BgInput='#0A0A0A'
-            BgNavActive='#08332E'; FgNavActive='#2DD4BF'
-            BorderLine='#1F1F1F'; BorderControl='#2E2E2E'; BorderOuter='#262626'; GridDivider='#171717'
-            RingTrack='#222222'; ScrollThumb='#333333'
+            BgWindow='#060A14'; BgSurface='#B80F172A'; BgSurfaceAlt='#99162033'; BgSurfaceHover='#CC1E293B'
+            BgGlassStrong='#D9131C2E'; BgTitleBar='#B80B1220'
+            BgActiveRow='#B3052E2B'; BgSelectedRow='#B31E293B'; BgFocusCell='#CC08332E'
+            BgPillBar='#80162033'; BgPillActive='#CC243247'; BgInput='#B80F172A'
+            BgNavActive='#CC172638'; FgNavActive='#2DD4BF'
+            BorderLine='#29FFFFFF'; BorderGlass='#2EFFFFFF'; BorderControl='#33FFFFFF'; BorderOuter='#2BFFFFFF'; GridDivider='#1CFFFFFF'
+            RingTrack='#33FFFFFF'; ScrollThumb='#4D94A3B8'
             FgPrimary='#F8FAFC'; FgSecondary='#CBD5E1'; FgHeader='#94A3B8'; FgMuted='#94A3B8'; FgSubtle='#64748B'
-            Accent='#14B8A6'; AccentHover='#0D9488'
-            BgStatusActive='#042420'; BorderStatusActive='#065F46'; FgStatusPrimary='#6EE7B7'; FgStatusSecondary='#34D399'
-            BgPlanDefault='#1A1A1A'; BorderPlanDefault='#2E2E2E'; FgPlanDefault='#CBD5E1'
-            BgPlanPro='#0C2D48'; BorderPlanPro='#0369A1'; FgPlanPro='#38BDF8'
-            BgPlanUltra='#2A1B02'; BorderPlanUltra='#B45309'; FgPlanUltra='#FBBF24'
+            Accent='#14B8A6'; AccentHover='#2DD4BF'
+            BgStatusActive='#B3042420'; BorderStatusActive='#6610B981'; FgStatusPrimary='#6EE7B7'; FgStatusSecondary='#34D399'
+            BgPlanDefault='#991E293B'; BorderPlanDefault='#33FFFFFF'; FgPlanDefault='#CBD5E1'
+            BgPlanPro='#990C2D48'; BorderPlanPro='#6638BDF8'; FgPlanPro='#38BDF8'
+            BgPlanUltra='#992A1B02'; BorderPlanUltra='#66FBBF24'; FgPlanUltra='#FBBF24'
+            AmbientOrbA='#380EA5E9'; AmbientOrbB='#2E14B8A6'; AmbientOrbC='#2A6366F1'
         }
     } else {
         @{
-            BgWindow='#F1F5F9'; BgSurface='#FFFFFF'; BgSurfaceAlt='#F8FAFC'; BgSurfaceHover='#F8FAFC'
-            BgActiveRow='#F0FDFA'; BgSelectedRow='#EFF6FF'; BgFocusCell='#CCFBF1'
-            BgPillBar='#F1F5F9'; BgPillActive='#FFFFFF'; BgInput='#FFFFFF'
-            BgNavActive='#F0FDFA'; FgNavActive='#0F766E'
-            BorderLine='#E2E8F0'; BorderControl='#CBD5E1'; BorderOuter='#CBD5E1'; GridDivider='#F1F5F9'
-            RingTrack='#E2E8F0'; ScrollThumb='#CBD5E1'
-            FgPrimary='#0F172A'; FgSecondary='#334155'; FgHeader='#475569'; FgMuted='#64748B'; FgSubtle='#94A3B8'
-            Accent='#0F766E'; AccentHover='#0D9488'
-            BgStatusActive='#ECFDF5'; BorderStatusActive='#A7F3D0'; FgStatusPrimary='#065F46'; FgStatusSecondary='#047857'
-            BgPlanDefault='#F1F5F9'; BorderPlanDefault='#CBD5E1'; FgPlanDefault='#334155'
-            BgPlanPro='#EFF6FF'; BorderPlanPro='#93C5FD'; FgPlanPro='#1D4ED8'
-            BgPlanUltra='#FEF3C7'; BorderPlanUltra='#F59E0B'; FgPlanUltra='#B45309'
+            BgWindow='#ECF2FA'; BgSurface='#CCFFFFFF'; BgSurfaceAlt='#A6F8FAFC'; BgSurfaceHover='#D9F1F5F9'
+            BgGlassStrong='#E6FFFFFF'; BgTitleBar='#B8FFFFFF'
+            BgActiveRow='#B8ECFDF5'; BgSelectedRow='#B8EFF6FF'; BgFocusCell='#C8E6F4F1'
+            BgPillBar='#80DCE6F3'; BgPillActive='#F2FFFFFF'; BgInput='#D9FFFFFF'
+            BgNavActive='#D9FFFFFF'; FgNavActive='#0A7B73'
+            BorderLine='#99CBD5E1'; BorderGlass='#E6FFFFFF'; BorderControl='#B3CBD5E1'; BorderOuter='#B3CBD5E1'; GridDivider='#59CBD5E1'
+            RingTrack='#80CBD5E1'; ScrollThumb='#9994A3B8'
+            FgPrimary='#0F172A'; FgSecondary='#334155'; FgHeader='#475569'; FgMuted='#64748B'; FgSubtle='#8898AC'
+            Accent='#0A847A'; AccentHover='#0D9488'
+            BgStatusActive='#B8ECFDF5'; BorderStatusActive='#996EE7B7'; FgStatusPrimary='#065F46'; FgStatusSecondary='#047857'
+            BgPlanDefault='#B3F1F5F9'; BorderPlanDefault='#B3CBD5E1'; FgPlanDefault='#475569'
+            BgPlanPro='#B8E0F2FE'; BorderPlanPro='#997DD3FC'; FgPlanPro='#0369A1'
+            BgPlanUltra='#C8FEF3C7'; BorderPlanUltra='#B3FCD34D'; FgPlanUltra='#B45309'
+            AmbientOrbA='#527DD3FC'; AmbientOrbB='#456EE7B7'; AmbientOrbC='#38C4B5FD'
         }
     }
     foreach ($k in $palette.Keys) {
@@ -306,12 +310,12 @@ function Update-HubSettingsUi {
     $area=$window.FindName('StatusArea');$dot=$window.FindName('StatusDot')
     if($area -and $dot){
         if($enabled){
-            $area.Background = if($theme -eq 'Amoled'){'#042420'}else{'#ECFDF5'}
-            $area.BorderBrush = if($theme -eq 'Amoled'){'#065F46'}else{'#A7F3D0'}
+            $area.Background = if($theme -eq 'Amoled'){'#B3042420'}else{'#B8ECFDF5'}
+            $area.BorderBrush = if($theme -eq 'Amoled'){'#6610B981'}else{'#996EE7B7'}
             $dot.Fill='#10B981'
         } else {
-            $area.Background = if($theme -eq 'Amoled'){'#2A1B02'}else{'#FFFBEB'}
-            $area.BorderBrush = if($theme -eq 'Amoled'){'#92400E'}else{'#FDE68A'}
+            $area.Background = if($theme -eq 'Amoled'){'#B32A1B02'}else{'#C8FFFBEB'}
+            $area.BorderBrush = if($theme -eq 'Amoled'){'#80F59E0B'}else{'#B3FCD34D'}
             $dot.Fill='#D97706'
         }
     }

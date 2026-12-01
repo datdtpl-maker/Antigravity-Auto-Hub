@@ -7,6 +7,8 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 
 $baseDir = $PSScriptRoot
 if (-not $baseDir) { $baseDir = (Get-Location).Path }
+. (Join-Path $baseDir 'WindowBounds.ps1')
+[HubWindowBounds]::EnablePerMonitorDpi()
 $accDir = Join-Path $baseDir "accounts"
 $activeFile = Join-Path $baseDir "current_active.txt"
 $geminiTokenPath = Join-Path $env:USERPROFILE ".gemini\jetski-standalone-oauth-token"
