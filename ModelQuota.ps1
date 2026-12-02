@@ -68,12 +68,14 @@ function Convert-ModelQuotaCatalog {
         $name=([string]$model.displayName -replace '[\x00-\x1f]',' ').Trim()
         if(-not $name){continue}
         if($id.Length -gt 160 -or $name.Length -gt 160){continue}
+        $resetAt=ConvertTo-QuotaReset $model.quotaInfo.resetTime
         $fraction=ConvertTo-QuotaFraction $model.quotaInfo.remainingFraction
+        if($fraction -lt 0 -and $null -eq $model.quotaInfo.remainingFraction -and $resetAt){$fraction=0.0}
         $status='Unknown'
         if($model.disabled -is [bool] -and $model.disabled){$status='Disabled';$fraction=-1.0}
         elseif($null -ne $model.disabled -and $model.disabled -isnot [bool]){$fraction=-1.0}
         elseif($fraction -ge 0){$status='Available'}
-        [pscustomobject]@{Id=$id;Name=$name;Family=(Get-ModelQuotaFamily $id $name);Status=$status;Remaining=$fraction;ResetAt=(ConvertTo-QuotaReset $model.quotaInfo.resetTime)}
+        [pscustomobject]@{Id=$id;Name=$name;Family=(Get-ModelQuotaFamily $id $name);Status=$status;Remaining=$fraction;ResetAt=$resetAt}
     }
 }
 

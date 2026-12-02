@@ -88,7 +88,10 @@ function Convert-ArgonModelQuota {
         if ($model.disabled -is [bool] -and $model.disabled) { $disabled++; continue }
         if ($null -ne $model.disabled -and $model.disabled -isnot [bool]) { $incomplete=$true; continue }
         $fraction=0.0
-        if ($null -eq $model.quotaInfo.remainingFraction -or
+        $hasReset=$null -ne $model.quotaInfo -and [bool](ConvertTo-QuotaReset $model.quotaInfo.resetTime)
+        if ($null -eq $model.quotaInfo.remainingFraction -and $hasReset) {
+            $fraction=0.0
+        } elseif ($null -eq $model.quotaInfo.remainingFraction -or
             -not [double]::TryParse([string]$model.quotaInfo.remainingFraction,[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$fraction) -or
             [double]::IsNaN($fraction) -or $fraction -lt 0 -or $fraction -gt 1) { $incomplete=$true; continue }
         $fractions+=$fraction

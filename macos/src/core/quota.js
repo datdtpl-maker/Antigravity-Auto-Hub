@@ -118,7 +118,11 @@ function convertArgonModelQuota(response) {
   for (const [, model] of entries) {
     if (model?.disabled === true) { disabled++; continue; }
     if (model?.disabled !== undefined && typeof model.disabled !== 'boolean') { incomplete = true; continue; }
-    const f = toQuotaFraction(model?.quotaInfo?.remainingFraction);
+    const resetAt = toQuotaReset(model?.quotaInfo?.resetTime);
+    let f = toQuotaFraction(model?.quotaInfo?.remainingFraction);
+    if (f < 0 && (model?.quotaInfo?.remainingFraction === null || model?.quotaInfo?.remainingFraction === undefined) && resetAt) {
+      f = 0.0;
+    }
     if (f < 0) { incomplete = true; continue; }
     fractions.push(f);
   }
@@ -134,7 +138,11 @@ function convertModelQuotaCatalog(response) {
     const id = String(rawId || '').replace(/[\x00-\x1f]/g, ' ').trim();
     const name = String(model?.displayName || '').replace(/[\x00-\x1f]/g, ' ').trim();
     if (!name || id.length > 160 || name.length > 160) continue;
+    const resetAt = toQuotaReset(model?.quotaInfo?.resetTime);
     let fraction = toQuotaFraction(model?.quotaInfo?.remainingFraction);
+    if (fraction < 0 && (model?.quotaInfo?.remainingFraction === null || model?.quotaInfo?.remainingFraction === undefined) && resetAt) {
+      fraction = 0.0;
+    }
     let status = 'Unknown';
     if (model?.disabled === true) { status = 'Disabled'; fraction = -1.0; }
     else if (model?.disabled !== undefined && typeof model.disabled !== 'boolean') { fraction = -1.0; }
@@ -145,7 +153,7 @@ function convertModelQuotaCatalog(response) {
       Family: getModelQuotaFamily(id, name),
       Status: status,
       Remaining: fraction,
-      ResetAt: toQuotaReset(model?.quotaInfo?.resetTime)
+      ResetAt: resetAt
     });
   }
   return out;
