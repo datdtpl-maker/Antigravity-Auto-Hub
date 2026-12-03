@@ -200,7 +200,7 @@ function Get-AccountQuotaInfo {
                 $uri=$null
                 if([uri]::TryCreate([string]$detail.metadata.validation_url,[UriKind]::Absolute,[ref]$uri) -and
                     $uri.Scheme -eq 'https' -and $uri.Host -eq 'accounts.google.com' -and
-                    $uri.IsDefaultPort -and -not $uri.UserInfo -and $uri.AbsolutePath -ceq '/signin/continue') {
+                    $uri.IsDefaultPort -and -not $uri.UserInfo -and $uri.AbsolutePath -in @('/signin/continue','/v3/signin/continue')) {
                     $result.VerificationUrl=$uri.AbsoluteUri
                 }
                 break

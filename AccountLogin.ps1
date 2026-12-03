@@ -58,7 +58,7 @@ public sealed class AntigravityAccountLogin : IDisposable {
         Uri uri;
         return Uri.TryCreate(value, UriKind.Absolute, out uri) && uri.Scheme == "https" &&
             uri.Host == "accounts.google.com" && uri.IsDefaultPort && uri.UserInfo == "" &&
-            uri.AbsolutePath == "/signin/continue";
+            (uri.AbsolutePath == "/signin/continue" || uri.AbsolutePath == "/v3/signin/continue");
     }
 
     private void OnOutput(object sender, DataReceivedEventArgs e) {
