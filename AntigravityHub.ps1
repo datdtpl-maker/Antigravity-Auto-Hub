@@ -22,6 +22,7 @@ if (-not (Test-Path $accDir)) {
 if ($Preview) { . (Join-Path $baseDir 'ModelQuota.ps1') } else { . $rotatorScript }
 . (Join-Path $baseDir 'Dashboard.ps1')
 . (Join-Path $baseDir 'AccountLogin.ps1')
+. (Join-Path $baseDir 'TotpVault.ps1')
 
 function Get-DaemonStatus {
     $procs = @(Get-CimInstance Win32_Process -Filter "CommandLine LIKE '%AutoRotator.ps1%Daemon%'" -ErrorAction SilentlyContinue)
@@ -87,6 +88,8 @@ $btnClose.Add_Click({ $window.Close() })
 $btnOpenFolder.Add_Click({ Start-Process "explorer.exe" $baseDir })
 
 $btnRefresh.Add_Click({ Load-Accounts-UI -Reconcile })
+$btnTotpAuth = $window.FindName('BtnTotpAuth')
+if ($btnTotpAuth) { $btnTotpAuth.Add_Click({ Show-HubTotpDialog $window }) }
 
 $btnSaveCurrent.Add_Click({
     if ($Preview) { return }
@@ -233,9 +236,7 @@ $btnAddAccount.Add_Click({
                     $url=$session.AuthUrl
                     if ($url -notmatch '[?&]prompt=') { $url+='&prompt=select_account' }
                     try {
-                        $browser=[Diagnostics.ProcessStartInfo]::new($url)
-                        $browser.UseShellExecute=$true
-                        [Diagnostics.Process]::Start($browser) | Out-Null
+                        Open-IsolatedAuthBrowser $url
                     } catch { throw 'LoginBrowserFailed' }
                     $script:loginBrowserOpened=$true
                     Write-RotatorLog 'Account login: Google authorization opened.'
@@ -250,9 +251,7 @@ $btnAddAccount.Add_Click({
                 $progress=Get-AccountLoginProgress $session -Recheck:($null -ne $script:loginVerificationAt)
                 if ($progress.Status -eq 'VerificationRequired') {
                     if ($null -eq $script:loginVerificationAt) {
-                        $browser=[Diagnostics.ProcessStartInfo]::new($progress.VerificationUrl)
-                        $browser.UseShellExecute=$true
-                        try { [Diagnostics.Process]::Start($browser) | Out-Null } catch { throw 'LoginBrowserFailed' }
+                        try { Open-IsolatedAuthBrowser $progress.VerificationUrl } catch { throw 'LoginBrowserFailed' }
                         $script:loginVerificationAt=$script:loginClock.Elapsed.TotalSeconds
                         $btnAddAccount.Content="H$([char]0x1EE7)y x$([char]0x00E1)c minh"
                         Write-RotatorLog 'Account login: official Google verification opened; waiting for valid auth.'

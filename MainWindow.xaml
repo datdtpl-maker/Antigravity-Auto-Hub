@@ -309,6 +309,7 @@
                 <TextBlock x:Name="PageSubtitle" Text="Mọi tài khoản. Mọi model. Một góc nhìn." Foreground="{DynamicResource FgMuted}" Margin="0,3,0,0"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BtnTotpAuth" Style="{StaticResource ModernBtn}" Content="2FA Authen" Margin="0,0,8,0"/>
                 <Button x:Name="BtnSaveCurrent" Style="{StaticResource ModernBtn}" Content="Lưu acc hiện tại" Margin="0,0,8,0"/>
                 <Button x:Name="BtnAddAccount" Style="{StaticResource PrimaryBtn}" Content="+ Thêm tài khoản"/>
               </StackPanel>

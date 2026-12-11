@@ -477,7 +477,7 @@ function Invoke-HubAccountAction {
         }
         'Verify' {
             if(-not [AntigravityAccountLogin]::IsVerificationUrl($Account.VerificationUrl)){return}
-            try{$browser=[Diagnostics.ProcessStartInfo]::new($Account.VerificationUrl);$browser.UseShellExecute=$true;[Diagnostics.Process]::Start($browser) | Out-Null}
+            try{ Open-IsolatedAuthBrowser $Account.VerificationUrl }
             catch{Show-AccountLoginFailure 'LoginBrowserFailed'}
         }
         'Delete' {

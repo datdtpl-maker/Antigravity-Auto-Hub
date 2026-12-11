@@ -4,6 +4,7 @@ accounts/**
 !accounts/.gitkeep
 work/
 oauth.local.clixml
+totp.local.clixml
 rotation-state.json
 hub-config.json
 .hub-version

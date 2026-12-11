@@ -243,3 +243,36 @@ function Update-AccountLoginSession {
         $Session.BeginLogin()
     }
 }
+
+function Open-IsolatedAuthBrowser {
+    param([string]$Url)
+    if (-not $Url -or $Url -notmatch '^https://') { throw 'LoginBrowserFailed' }
+    $browserCandidates = @(
+        (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
+        (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'),
+        (Join-Path $env:ProgramFiles 'BraveSoftware\Brave-Browser\Application\brave.exe'),
+        (Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\Application\brave.exe')
+    )
+    $exe = $browserCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if ($exe) {
+        $workRoot = if ($baseDir) { Join-Path $baseDir 'work' } else { [IO.Path]::GetTempPath() }
+        New-Item -ItemType Directory -Path $workRoot -Force -ErrorAction SilentlyContinue | Out-Null
+        # Clean up old isolated browser profiles (> 2 hours)
+        Get-ChildItem -LiteralPath $workRoot -Directory -Filter 'auth-browser-*' -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -lt (Get-Date).AddHours(-2) } |
+            ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+        $profileDir = Join-Path $workRoot ('auth-browser-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
+        $psi = [Diagnostics.ProcessStartInfo]::new($exe)
+        $psi.Arguments = "--user-data-dir=`"$profileDir`" --no-first-run --no-default-browser-check --new-window `"$Url`""
+        $psi.UseShellExecute = $false
+        [Diagnostics.Process]::Start($psi) | Out-Null
+        return
+    }
+    $fallback = [Diagnostics.ProcessStartInfo]::new($Url)
+    $fallback.UseShellExecute = $true
+    [Diagnostics.Process]::Start($fallback) | Out-Null
+}
