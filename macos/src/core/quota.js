@@ -187,7 +187,7 @@ function convertAccountPlan(response) {
   const id = String(tier?.id || '');
   if (id === 'free-tier' && source === 'CurrentTier') name = 'Free';
   else if (id === 'g1-pro-tier') name = 'Pro';
-  else if (id === 'g1-ultra-tier') name = 'Ultra';
+  else if (id === 'g1-ultra-tier' || id === 'g1-ultra-lite-tier') name = 'Ultra';
   return { Name: name, Source: tier ? source : '' };
 }
 

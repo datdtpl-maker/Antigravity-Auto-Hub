@@ -117,6 +117,7 @@ function Convert-AccountPlan {
             'free-tier' { if($source -eq 'CurrentTier'){$plan='Free'} }
             'g1-pro-tier' { $plan='Pro' }
             'g1-ultra-tier' { $plan='Ultra' }
+            'g1-ultra-lite-tier' { $plan='Ultra' }
         }
     }
     [pscustomobject]@{Name=$plan;Source=$(if($plan -eq 'Unknown'){''}else{$source})}

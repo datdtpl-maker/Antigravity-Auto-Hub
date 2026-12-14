@@ -59,6 +59,7 @@ test('Pro separate Gemini 4 Argon group tracks ArgonWeekly independently', () =>
 
 test('convertAccountPlan recognizes Free, Pro, Ultra', () => {
   assert.strictEqual(convertAccountPlan({ paidTier: { id: 'g1-ultra-tier' }, currentTier: { id: 'free-tier' } }).Name, 'Ultra');
+  assert.strictEqual(convertAccountPlan({ paidTier: { id: 'g1-ultra-lite-tier' }, currentTier: { id: 'free-tier' } }).Name, 'Ultra');
   assert.strictEqual(convertAccountPlan({ paidTier: { id: 'g1-pro-tier' } }).Name, 'Pro');
   assert.strictEqual(convertAccountPlan({ currentTier: { id: 'free-tier' } }).Name, 'Free');
 });

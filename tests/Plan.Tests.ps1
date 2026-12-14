@@ -8,6 +8,8 @@ $p=Convert-AccountPlan $response
 Assert ($p.Name -eq 'Pro' -and $p.Source -eq 'PaidTier') 'Paid Pro overrides free service tier'
 $response.paidTier.id='g1-ultra-tier'
 Assert ((Convert-AccountPlan $response).Name -eq 'Ultra') 'Ultra entitlement is recognized'
+$response.paidTier.id='g1-ultra-lite-tier'
+Assert ((Convert-AccountPlan $response).Name -eq 'Ultra') 'Ultra Lite entitlement is recognized as Ultra'
 $response.paidTier.id='future-tier';$response.paidTier.name='Google AI Pro'
 Assert ((Convert-AccountPlan $response).Name -eq 'Unknown') 'Unknown paid tier is not downgraded to Free or guessed from its name'
 Assert ((Convert-AccountPlan @{currentTier=$free;paidTier=@{}}).Name -eq 'Unknown') 'Incomplete paid entitlement is unknown'
