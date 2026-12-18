@@ -141,11 +141,12 @@ function Get-FreshToken {
 
 function Convert-QuotaSummary {
     param($Response)
-    $five = @(); $weekly = @(); $argon = @()
+    $five = @(); $weekly = @(); $argon = @(); $allModelsGemini = @()
     foreach ($group in $Response.groups) {
         $groupText = "$($group.displayName) $($group.description)"
         if ($groupText -notmatch 'gemini|argon' -or $group.displayName -match 'orchestrator') { continue }
         $groupIsArgon = ([string]$group.displayName -match 'argon')
+        $isAllModels = ([string]$group.displayName -eq 'All Models')
         foreach ($bucket in $group.buckets) {
             if ($null -eq $bucket.remainingFraction) { continue }
             $fraction = 0.0
@@ -157,7 +158,14 @@ function Convert-QuotaSummary {
                 if ($bucket.window -match '^(5h|week|weekly|7d)$' -or -not $bucket.window) { $argon += $fraction }
             } elseif ($bucket.window -match '^5h$') { $five += $fraction }
             elseif ($bucket.window -match '^(week|weekly|7d)$') { $weekly += $fraction }
+            elseif ($isAllModels -and -not $bucket.window -and "$($bucket.bucketId) $($bucket.displayName)" -match '(?i)gemini') {
+                $allModelsGemini += $fraction
+            }
         }
+    }
+    if (-not $five.Count -and -not $weekly.Count -and $allModelsGemini.Count) {
+        $minAll = ($allModelsGemini | Measure-Object -Minimum).Minimum
+        $five += $minAll; $weekly += $minAll
     }
     if (-not $five.Count -or -not $weekly.Count) { throw 'Quota windows unavailable; no rotation.' }
     $argonMin = if ($argon.Count) { [double]($argon | Measure-Object -Minimum).Minimum } else { -1.0 }
@@ -237,6 +245,7 @@ function Get-AccountQuotaInfo {
         $projectId = $project.cloudaicompanionProject
         if ($projectId -and $projectId -isnot [string]) { $projectId = $projectId.id }
         if (-not $projectId) { $projectId = $project.project }
+        if (-not $projectId -and $token.PSObject.Properties['unified'] -and $token.unified -eq $true) { $projectId = 'aicode-consumers' }
         if (-not $projectId -or $projectId -isnot [string]) { throw 'Project ID unavailable.' }
         $models=$null
         if($IncludeModels){
