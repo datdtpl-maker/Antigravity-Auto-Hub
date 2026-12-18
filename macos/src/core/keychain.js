@@ -4,6 +4,8 @@ const { execFileSync } = require('child_process');
 const { STANDALONE_TOKEN_PATH, writeAtomicText } = require('./storage');
 
 const KEYCHAIN_SERVICES = [
+  'gemini:antigravity-unified',
+  'antigravity-unified',
   'jetski-standalone-oauth-token',
   'antigravity-jetski-standalone-oauth-token'
 ];

@@ -93,7 +93,7 @@ if ($btnTotpAuth) { $btnTotpAuth.Add_Click({ Show-HubTotpDialog $window }) }
 
 $btnSaveCurrent.Add_Click({
     if ($Preview) { return }
-    $cred = [WinCred]::Read("gemini:antigravity")
+    $cred = Get-StoredCredential
     if (-not $cred -and (Test-Path $geminiTokenPath)) {
         $cred = [System.IO.File]::ReadAllText($geminiTokenPath, [System.Text.Encoding]::UTF8)
     }
@@ -143,7 +143,11 @@ function Complete-AccountLogin {
         if ($script:loginSnapshotReady) {
             if ((Get-StoredCredential) -cne $script:loginOldCredential) {
                 if ($script:loginOldCredential) { Restore-StoredCredential $script:loginOldCredential }
-                elseif (-not [WinCred]::Delete('gemini:antigravity')) { throw 'LoginRestoreFailed' }
+                else {
+                    $d1 = [WinCred]::Delete('gemini:antigravity')
+                    $d2 = [WinCred]::Delete('gemini:antigravity-unified')
+                    if (-not ($d1 -or $d2)) { throw 'LoginRestoreFailed' }
+                }
             }
             if ($null -ne $script:loginOldFallback) { Write-AtomicText $geminiTokenPath $script:loginOldFallback }
             elseif (Test-Path -LiteralPath $geminiTokenPath) { [IO.File]::Delete($geminiTokenPath) }

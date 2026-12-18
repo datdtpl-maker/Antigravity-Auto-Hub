@@ -5,6 +5,66 @@ function Get-RefreshToken {
     return $Token.refresh_token
 }
 
+function Get-UnifiedOAuthPair {
+    param([string]$RefreshToken = '')
+    if ($script:UnifiedClientId -and $script:UnifiedClientSecret) {
+        return [pscustomobject]@{ ClientId = $script:UnifiedClientId; ClientSecret = $script:UnifiedClientSecret }
+    }
+    $configRoot = if ($baseDir) { $baseDir } else { $PSScriptRoot }
+    $uniPath = if ($configRoot) { Join-Path $configRoot 'oauth.unified.clixml' } else { $null }
+    if ($uniPath -and (Test-Path -LiteralPath $uniPath)) {
+        try {
+            $cfg = Import-Clixml -LiteralPath $uniPath -ErrorAction Stop
+            if ($cfg -is [pscredential]) {
+                $script:UnifiedClientId = $cfg.UserName
+                $script:UnifiedClientSecret = $cfg.GetNetworkCredential().Password
+                return [pscustomobject]@{ ClientId = $script:UnifiedClientId; ClientSecret = $script:UnifiedClientSecret }
+            }
+        } catch { }
+    }
+    if (-not $RefreshToken) { return $null }
+    $ls = Join-Path $env:LOCALAPPDATA 'Programs\Antigravity\resources\bin\language_server.exe'
+    if (-not (Test-Path -LiteralPath $ls)) { return $null }
+    $ids = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $secs = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $stream = $null
+    try {
+        $stream = [IO.File]::OpenRead($ls)
+        if ($stream.Length -gt 512MB) { return $null }
+        $buf = New-Object byte[] 2MB; $carry = ''
+        while (($cnt = $stream.Read($buf, 0, $buf.Length)) -gt 0) {
+            $txt = $carry + [Text.Encoding]::ASCII.GetString($buf, 0, $cnt)
+            foreach ($m in [regex]::Matches($txt, '[0-9]{6,24}-[a-z0-9]{16,64}\.apps\.googleusercontent\.com')) { $null = $ids.Add($m.Value) }
+            foreach ($m in [regex]::Matches($txt, 'GOCSPX-[A-Za-z0-9_-]{28}')) { $null = $secs.Add($m.Value) }
+            if ($ids.Count -gt 12 -or $secs.Count -gt 12) { break }
+            $carry = $txt.Substring([Math]::Max(0, $txt.Length - 256))
+        }
+    } catch { return $null }
+    finally { if ($stream) { $stream.Dispose() } }
+    foreach ($cid in $ids) {
+        if ($cid -eq $script:GoogleClientId) { continue }
+        foreach ($sec in $secs) {
+            try {
+                $r = Invoke-RestMethod -Uri 'https://oauth2.googleapis.com/token' -Method Post -Body @{
+                    client_id=$cid; client_secret=$sec; refresh_token=$RefreshToken; grant_type='refresh_token'
+                } -TimeoutSec 10 -ErrorAction Stop
+                if ($r.access_token) {
+                    $script:UnifiedClientId = $cid
+                    $script:UnifiedClientSecret = $sec
+                    if ($uniPath) {
+                        try {
+                            $ss = ConvertTo-SecureString $sec -AsPlainText -Force
+                            ([pscredential]::new($cid, $ss)) | Export-Clixml -LiteralPath $uniPath -Force
+                        } catch { }
+                    }
+                    return [pscustomobject]@{ ClientId = $cid; ClientSecret = $sec }
+                }
+            } catch { }
+        }
+    }
+    return $null
+}
+
 function Get-FreshToken {
     param($Token)
     if (-not $script:GoogleClientId -or -not $script:GoogleClientSecret) {
@@ -29,15 +89,43 @@ function Get-FreshToken {
             }
         }
     }
-    if (-not $script:GoogleClientId -or -not $script:GoogleClientSecret) { throw 'OAuth configuration missing.' }
     $refresh = Get-RefreshToken $Token
     if (-not $refresh) { throw 'Refresh token missing.' }
-    $response = Invoke-RestMethod -Uri 'https://oauth2.googleapis.com/token' -Method Post -Body @{
-        client_id=$script:GoogleClientId; client_secret=$script:GoogleClientSecret
-        refresh_token=$refresh; grant_type='refresh_token'
-    } -TimeoutSec 10 -ErrorAction Stop
+    $isUnified = [bool]($Token.PSObject.Properties['unified'] -and $Token.unified -eq $true)
+    $pairs = @()
+    $uniPair = Get-UnifiedOAuthPair
+    if ($isUnified -and $uniPair) { $pairs += $uniPair }
+    if ($script:GoogleClientId -and $script:GoogleClientSecret) {
+        $pairs += [pscustomobject]@{ ClientId = $script:GoogleClientId; ClientSecret = $script:GoogleClientSecret }
+    }
+    if (-not $isUnified -and $uniPair) { $pairs += $uniPair }
+    if (-not $pairs.Count) { throw 'OAuth configuration missing.' }
+    $response = $null; $lastErr = $null; $usedUnified = $false
+    foreach ($p in $pairs) {
+        try {
+            $response = Invoke-RestMethod -Uri 'https://oauth2.googleapis.com/token' -Method Post -Body @{
+                client_id=$p.ClientId; client_secret=$p.ClientSecret
+                refresh_token=$refresh; grant_type='refresh_token'
+            } -TimeoutSec 10 -ErrorAction Stop
+            if ($response.access_token) {
+                $usedUnified = ($p.ClientId -ne $script:GoogleClientId)
+                break
+            }
+        } catch { $lastErr = $_ }
+    }
+    if (-not $response -and -not $uniPair) {
+        $discovered = Get-UnifiedOAuthPair -RefreshToken $refresh
+        if ($discovered) {
+            $response = Invoke-RestMethod -Uri 'https://oauth2.googleapis.com/token' -Method Post -Body @{
+                client_id=$discovered.ClientId; client_secret=$discovered.ClientSecret
+                refresh_token=$refresh; grant_type='refresh_token'
+            } -TimeoutSec 10 -ErrorAction Stop
+            $usedUnified = $true
+        }
+    }
+    if (-not $response) { throw $lastErr }
     if (-not $response.access_token -or $response.expires_in -le 0) { throw 'Invalid token response.' }
-    return [pscustomobject]@{
+    $out = [ordered]@{
         auth_method = 'consumer'
         token = [pscustomobject]@{
             access_token=$response.access_token; token_type='Bearer'
@@ -45,6 +133,10 @@ function Get-FreshToken {
             expiry=[datetime]::UtcNow.AddSeconds($response.expires_in).ToString('o')
         }
     }
+    if ($isUnified -or $usedUnified) { $out['unified'] = $true }
+    if ($Token.PSObject.Properties['id_token_email'] -and $Token.id_token_email) { $out['id_token_email'] = [string]$Token.id_token_email }
+    if ($Token.PSObject.Properties['writer_id'] -and $Token.writer_id) { $out['writer_id'] = [string]$Token.writer_id }
+    return [pscustomobject]$out
 }
 
 function Convert-QuotaSummary {
@@ -299,12 +391,17 @@ function Set-StoredCredential {
     param([string]$Content)
     if (-not [WinCred]::Write('gemini:antigravity', 'antigravity', $Content)) { throw 'Credential Manager write failed.' }
     if ([WinCred]::Read('gemini:antigravity') -cne $Content) { throw 'Credential read-back mismatch.' }
+    $null = [WinCred]::Write('gemini:antigravity-unified', 'antigravity', $Content)
     $folder = Split-Path $geminiTokenPath
     if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
     Write-AtomicText $geminiTokenPath $Content
 }
 
-function Get-StoredCredential { [WinCred]::Read('gemini:antigravity') }
+function Get-StoredCredential {
+    $u = [WinCred]::Read('gemini:antigravity-unified')
+    if ($u) { return $u }
+    return [WinCred]::Read('gemini:antigravity')
+}
 
 function Get-CredentialEmail {
     param([string]$Content)
@@ -318,6 +415,7 @@ function Restore-StoredCredential {
     param([string]$Content)
     if (-not [WinCred]::Write('gemini:antigravity','antigravity',$Content)) { throw 'Rollback failed.' }
     if ([WinCred]::Read('gemini:antigravity') -cne $Content) { throw 'Rollback read-back mismatch.' }
+    $null = [WinCred]::Write('gemini:antigravity-unified','antigravity',$Content)
 }
 
 function Get-SwitchFailureMessage {
