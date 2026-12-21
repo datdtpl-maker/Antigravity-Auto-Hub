@@ -17,6 +17,7 @@ public sealed class AntigravityAccountLogin : IDisposable {
     private bool disposed;
     private string authUrl;
     private int port;
+    private string scheme = "https";
     private string failure;
     private bool succeeded;
     private bool started;
@@ -67,10 +68,15 @@ public sealed class AntigravityAccountLogin : IDisposable {
             if (disposed) return;
             var found = ExtractAuthUrl(e.Data);
             if (request != null && found != null && authUrl == null) authUrl = found;
-            var m = Regex.Match(e.Data, @"listening on \w+ port at (\d+) for HTTPS\b");
+            var m = Regex.Match(e.Data, @"listening on \w+ port at (\d+) for (HTTPS?)\b");
             int value;
-            if (m.Success && Int32.TryParse(m.Groups[1].Value, out value) && value > 0 && value <= 65535)
-                port = value;
+            if (m.Success && Int32.TryParse(m.Groups[1].Value, out value) && value > 0 && value <= 65535) {
+                var detectedScheme = m.Groups[2].Value.ToLowerInvariant();
+                if (port == 0 || detectedScheme == "https") {
+                    port = value;
+                    scheme = detectedScheme;
+                }
+            }
         }
     }
 
@@ -88,7 +94,7 @@ public sealed class AntigravityAccountLogin : IDisposable {
     public void BeginLogin() {
         lock (gate) {
             if (disposed || request != null || port == 0) return;
-            request = (HttpWebRequest)WebRequest.Create("https://127.0.0.1:" + port +
+            request = (HttpWebRequest)WebRequest.Create(scheme + "://127.0.0.1:" + port +
                 "/exa.language_server_pb.LanguageServerService/Login");
             request.Proxy = null; request.AllowAutoRedirect = false;
             request.Method = "POST"; request.ContentType = "application/json";
@@ -126,8 +132,9 @@ public sealed class AntigravityAccountLogin : IDisposable {
     }
 
     private string ReadAuthRpc(string method) {
-        lock (gate) { if (disposed || !succeeded) throw new InvalidOperationException("LoginNotComplete"); }
-        var read = (HttpWebRequest)WebRequest.Create("https://127.0.0.1:" + Port +
+        string targetScheme; int targetPort;
+        lock (gate) { if (disposed || !succeeded) throw new InvalidOperationException("LoginNotComplete"); targetScheme = scheme; targetPort = port; }
+        var read = (HttpWebRequest)WebRequest.Create(targetScheme + "://127.0.0.1:" + targetPort +
             "/exa.language_server_pb.LanguageServerService/" + method);
         read.Proxy = null; read.AllowAutoRedirect = false; read.Method = "POST";
         read.ContentType = "application/json"; read.Headers["x-codeium-csrf-token"] = csrf;

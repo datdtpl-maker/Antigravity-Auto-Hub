@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
 const { ACCOUNTS_DIR, sanitizeAccountName, writeAtomicText, writeRotatorLog } = require('./storage');
@@ -23,9 +24,10 @@ function extractAuthUrl(line) {
   return null;
 }
 
-function postLocalLogin(port, csrf) {
+function postLocalLogin(port, csrf, scheme = 'https') {
   return new Promise((resolve, reject) => {
-    const req = https.request({
+    const client = scheme === 'http' ? http : https;
+    const req = client.request({
       hostname: '127.0.0.1',
       port,
       path: '/exa.language_server_pb.LanguageServerService/Login',
@@ -35,7 +37,7 @@ function postLocalLogin(port, csrf) {
         'x-codeium-csrf-token': csrf,
         'Content-Length': 2
       },
-      rejectUnauthorized: false,
+      ...(scheme === 'https' ? { rejectUnauthorized: false } : {}),
       timeout: 300000
     }, (res) => {
       let data = '';
@@ -95,10 +97,10 @@ async function startInteractiveAccountLogin(openExternalUrl) {
     let loginPromise = null;
 
     const handleLine = (line) => {
-      const pm = line.match(/listening on \w+ port at (\d+) for HTTPS\b/);
+      const pm = line.match(/listening on \w+ port at (\d+) for (HTTPS?)\b/);
       if (pm && !port) {
         port = Number(pm[1]);
-        loginPromise = postLocalLogin(port, csrf);
+        loginPromise = postLocalLogin(port, csrf, pm[2].toLowerCase());
       }
       const url = extractAuthUrl(line);
       if (url && !browserOpened) {
