@@ -1,7 +1,8 @@
 function Get-ModelSelectionKey {
     param([string]$Name)
     $key=($Name -replace '[()]','' -replace '\s+',' ').Trim().ToLowerInvariant()
-    return ($key -replace '^(gemini 4 (?:neon|hydrogen)) extra(?: high)?$','$1 xhigh')
+    $key=($key -replace '^gemini 4 (neon|argon|hydrogen|carbon)\b','gemini $1')
+    return ($key -replace '^(gemini (?:neon|hydrogen)) extra(?: high)?$','$1 xhigh')
 }
 
 function Get-SelectedModelQuota {

@@ -23,8 +23,9 @@ function getModelSelectionKey(name) {
     .replace(/[()]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .toLowerCase();
-  return key.replace(/^(gemini 4 (?:neon|hydrogen)) extra(?: high)?$/, '$1 xhigh');
+    .toLowerCase()
+    .replace(/^gemini 4 (neon|argon|hydrogen|carbon)\b/, 'gemini $1');
+  return key.replace(/^(gemini (?:neon|hydrogen)) extra(?: high)?$/, '$1 xhigh');
 }
 
 function getModelQuotaFamily(id, name) {
