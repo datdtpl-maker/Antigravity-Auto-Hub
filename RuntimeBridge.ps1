@@ -168,6 +168,11 @@ function ConvertTo-ModelDisplayName {
         $eff = if ($Matches[2] -ieq 'xhigh') { 'XHigh' } else { $Matches[2].Substring(0,1).ToUpperInvariant() + $Matches[2].Substring(1).ToLowerInvariant() }
         return "Gemini 4 $fam ($eff)"
     }
+    if ($id -match '^(?i)gemini-(?:4-)?(helium|neon|argon|hydrogen|carbon)-(?:tiered-)?(xhigh|high|medium|low)$') {
+        $fam = $Matches[1].Substring(0,1).ToUpperInvariant() + $Matches[1].Substring(1).ToLowerInvariant()
+        $eff = if ($Matches[2] -ieq 'xhigh') { 'XHigh' } else { $Matches[2].Substring(0,1).ToUpperInvariant() + $Matches[2].Substring(1).ToLowerInvariant() }
+        return "Gemini $fam ($eff)"
+    }
     if ($id -match '^(?i)gemini-4-carbon$') { return 'Gemini 4 Carbon' }
     if ($id -match '^(?i)gemini-3\.8-flash-(high|medium|low)$') {
         $eff = $Matches[1].Substring(0,1).ToUpperInvariant() + $Matches[1].Substring(1).ToLowerInvariant()

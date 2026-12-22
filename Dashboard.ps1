@@ -105,6 +105,7 @@ function ConvertTo-HubAccount {
         WeekRing=(New-HubQuotaRing $(if($known){$Account.GeminiWeekly}else{-1}) ((Get-HubText WeekAccessible) -f $weekText) $(if($known){'Available'}else{'Unknown'}))
         FlashRing=(Get-HubModelRing $Account 'Flash');ArgonRing=(Get-HubModelRing $Account 'Argon')
         NeonRing=(Get-HubModelRing $Account 'Neon')
+        HeliumRing=(Get-HubModelRing $Account 'Helium')
         HydrogenRing=(Get-HubModelRing $Account 'Hydrogen');CarbonRing=(Get-HubModelRing $Account 'Carbon')
         OpusRing=(Get-HubModelRing $Account 'Opus');SonnetRing=(Get-HubModelRing $Account 'Sonnet')
         GptOssRing=(Get-HubModelRing $Account 'GptOss')

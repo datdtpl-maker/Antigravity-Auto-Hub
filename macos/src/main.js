@@ -93,6 +93,7 @@ async function buildSnapshot() {
         Flash: getFamilyRing(a, 'Flash'),
         Neon: getFamilyRing(a, 'Neon'),
         Argon: getFamilyRing(a, 'Argon'),
+        Helium: getFamilyRing(a, 'Helium'),
         Hydrogen: getFamilyRing(a, 'Hydrogen'),
         Carbon: getFamilyRing(a, 'Carbon'),
         Opus: getFamilyRing(a, 'Opus'),

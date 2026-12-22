@@ -1,8 +1,8 @@
 function Get-ModelSelectionKey {
     param([string]$Name)
     $key=($Name -replace '[()]','' -replace '\s+',' ').Trim().ToLowerInvariant()
-    $key=($key -replace '^gemini 4 (neon|argon|hydrogen|carbon)\b','gemini $1')
-    return ($key -replace '^(gemini (?:neon|hydrogen)) extra(?: high)?$','$1 xhigh')
+    $key=($key -replace '^gemini 4 (neon|argon|hydrogen|carbon|helium)\b','gemini $1')
+    return ($key -replace '^(gemini (?:neon|hydrogen|helium)) extra(?: high)?$','$1 xhigh')
 }
 
 function Get-SelectedModelQuota {
@@ -20,7 +20,7 @@ function Get-SelectedModelQuota {
         elseif($family -in @('Opus','Sonnet','GptOss')){$_.Name -match '(?i)claude|gpt'}
         elseif($family -eq 'Argon'){$_.Name -match '(?i)argon'}
         elseif($family -eq 'Carbon'){$_.Name -match '(?i)carbon'}
-        elseif($_.Name -match '(?i)\b(neon|hydrogen)\b'){$family -eq $Matches[1]}
+        elseif($_.Name -match '(?i)\b(neon|hydrogen|helium)\b'){$family -eq $Matches[1]}
         else{$_.Name -match '(?i)gemini' -and $_.Name -notmatch '(?i)argon|carbon'}
     })
     if(-not $Account.Success){return $unknown}
@@ -36,6 +36,7 @@ function Get-ModelQuotaFamily {
     if($label -match '(?i)\bargon\b|[-_]argon[-_]'){return 'Argon'}
     if($label -match '(?i)\bcarbon\b|[-_]carbon[-_]'){return 'Carbon'}
     if($label -match '(?i)\bhydrogen\b|[-_]hydrogen[-_]'){return 'Hydrogen'}
+    if($label -match '(?i)\bhelium\b|[-_]helium[-_]'){return 'Helium'}
     if($label -match '(?i)claude.*opus'){return 'Opus'}
     if($label -match '(?i)claude.*sonnet'){return 'Sonnet'}
     if($label -match '(?i)gpt[- ]oss'){return 'GptOss'}

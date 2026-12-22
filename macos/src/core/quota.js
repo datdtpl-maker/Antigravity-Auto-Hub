@@ -24,8 +24,8 @@ function getModelSelectionKey(name) {
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
-    .replace(/^gemini 4 (neon|argon|hydrogen|carbon)\b/, 'gemini $1');
-  return key.replace(/^(gemini (?:neon|hydrogen)) extra(?: high)?$/, '$1 xhigh');
+    .replace(/^gemini 4 (neon|argon|hydrogen|carbon|helium)\b/, 'gemini $1');
+  return key.replace(/^(gemini (?:neon|hydrogen|helium)) extra(?: high)?$/, '$1 xhigh');
 }
 
 function getModelQuotaFamily(id, name) {
@@ -35,6 +35,7 @@ function getModelQuotaFamily(id, name) {
   if (/\bargon\b|[-_]argon[-_]/i.test(label)) return 'Argon';
   if (/\bcarbon\b|[-_]carbon[-_]/i.test(label)) return 'Carbon';
   if (/\bhydrogen\b|[-_]hydrogen[-_]/i.test(label)) return 'Hydrogen';
+  if (/\bhelium\b|[-_]helium[-_]/i.test(label)) return 'Helium';
   if (/claude.*opus/i.test(label)) return 'Opus';
   if (/claude.*sonnet/i.test(label)) return 'Sonnet';
   if (/gpt[- ]oss/i.test(label)) return 'GptOss';
@@ -50,6 +51,12 @@ function convertToModelDisplayName(modelId) {
     const fam = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
     const eff = m[2].toLowerCase() === 'xhigh' ? 'XHigh' : m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
     return `Gemini 4 ${fam} (${eff})`;
+  }
+  m = id.match(/^gemini-(?:4-)?(helium|neon|argon|hydrogen|carbon)-(?:tiered-)?(xhigh|high|medium|low)$/i);
+  if (m) {
+    const fam = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    const eff = m[2].toLowerCase() === 'xhigh' ? 'XHigh' : m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+    return `Gemini ${fam} (${eff})`;
   }
   if (/^gemini-4-carbon$/i.test(id)) return 'Gemini 4 Carbon';
   m = id.match(/^gemini-3\.8-flash-(high|medium|low)$/i);
@@ -209,7 +216,7 @@ function getSelectedModelQuota(account, selectedModel) {
     if (['Opus', 'Sonnet', 'GptOss'].includes(family)) return /claude|gpt/i.test(gName);
     if (family === 'Argon') return /argon/i.test(gName);
     if (family === 'Carbon') return /carbon/i.test(gName);
-    const nh = gName.match(/\b(neon|hydrogen)\b/i);
+    const nh = gName.match(/\b(neon|hydrogen|helium)\b/i);
     if (nh) return family.toLowerCase() === nh[1].toLowerCase();
     return /gemini/i.test(gName) && !/argon|carbon/i.test(gName);
   });
