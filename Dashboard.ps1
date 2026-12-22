@@ -510,6 +510,117 @@ function Update-HubLayout {
     $window.FindName('StatusArea').Margin=[Windows.Thickness]::new(0,0,0,12)
 }
 
+function Show-HubUpdateDialog {
+    param($OwnerWindow, [int]$Behind = 1, [string]$Summary = '')
+    $isDark = $false
+    try { if ((Get-HubConfig).Theme -eq 'Amoled') { $isDark = $true } } catch { }
+    $bgCard = if ($isDark) { '#121821' } else { '#FFFFFF' }
+    $bgSub = if ($isDark) { '#1A2332' } else { '#F4F8F7' }
+    $fgMain = if ($isDark) { '#F8FAFC' } else { '#0F172A' }
+    $fgMuted = if ($isDark) { '#94A3B8' } else { '#64748B' }
+    $bdr = if ($isDark) { '#2A3648' } else { '#DCE7E5' }
+    $accent = '#087F73'
+    $accentSoft = if ($isDark) { '#123834' } else { '#E6F5F3' }
+    $btnSecBg = if ($isDark) { '#1E293B' } else { '#F1F5F9' }
+
+    $tHead = "C$([char]0x00F3) b$([char]0x1EA3)n c$([char]0x1EAD)p nh$([char]0x1EAD)t m$([char]0x1EDB)i"
+    $tBadge = "+$Behind m$([char]0x1EDB)i"
+    $tSub = "Antigravity Auto-Hub $([char]0x00B7) datdtpl-maker/Antigravity-Auto-Hub"
+    $tNote = "Hub v$([char]0x00E0) Daemon s$([char]0x1EBD) t$([char]0x1EF1) kh$([char]0x1EDF)i $([char]0x0111)$([char]0x1ED9)ng l$([char]0x1EA1)i. To$([char]0x00E0)n b$([char]0x1ED9) t$([char]0x00E0)i kho$([char]0x1EA3)n, 2FA v$([char]0x00E0) c$([char]0x00E0)i $([char]0x0111)$([char]0x1EB7)t $([char]0x0111)$([char]0x01B0)$([char]0x1EE3)c gi$([char]0x1EEF) nguy$([char]0x00EA)n."
+    $tLater = "$([char]0x0110)$([char]0x1EC3) sau"
+    $tUpdate = "C$([char]0x1EAD)p nh$([char]0x1EAD)t ngay"
+    $tChangeLbl = "N$([char]0x1ED8)I DUNG C$([char]0x1EAC)P NH$([char]0x1EAC)T M$([char]0x1EDA)I NH$([char]0x1EA4)T"
+    $safeSummary = if ($Summary) { ($Summary -split "`r?`n")[0].Trim() } else { "B$([char]0x1EA3)n c$([char]0x1EA3)i ti$([char]0x1EBF)n v$([char]0x00E0) s$([char]0x1EED)a l$([char]0x1ED7)i m$([char]0x1EDB)i nh$([char]0x1EA5)t tr$([char]0x00EA)n nh$([char]0x00E1)nh main." }
+    if ($safeSummary.Length -gt 140) { $safeSummary = $safeSummary.Substring(0, 137) + '...' }
+    $escSummary = [Security.SecurityElement]::Escape($safeSummary)
+
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Update" Width="460" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True"
+        Background="Transparent" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <Border Margin="18" Background="$bgCard" BorderBrush="$bdr" BorderThickness="1.2" CornerRadius="18">
+    <Border.Effect>
+      <DropShadowEffect Color="#0F172A" BlurRadius="28" ShadowDepth="8" Opacity="0.22"/>
+    </Border.Effect>
+    <StackPanel Margin="22,20,22,20">
+      <Grid Margin="0,0,0,14">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Width="44" Height="44" CornerRadius="13" Background="$accentSoft" Margin="0,0,13,0" VerticalAlignment="Center">
+          <Viewbox Width="22" Height="22">
+            <Canvas Width="24" Height="24">
+              <Path Data="M12,3 L12,15 M7,10 L12,15 L17,10 M5,19 L19,19" Stroke="$accent" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+            </Canvas>
+          </Viewbox>
+        </Border>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="$tHead" FontSize="16" FontWeight="Bold" Foreground="$fgMain" VerticalAlignment="Center"/>
+            <Border Background="$accentSoft" CornerRadius="9" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
+              <TextBlock Text="$tBadge" FontSize="11" FontWeight="SemiBold" Foreground="$accent"/>
+            </Border>
+          </StackPanel>
+          <TextBlock Text="$tSub" FontSize="11.5" Foreground="$fgMuted" Margin="0,3,0,0"/>
+        </StackPanel>
+        <Button x:Name="BtnUpdClose" Grid.Column="2" Width="28" Height="28" Background="Transparent" BorderThickness="0" Foreground="$fgMuted" FontSize="14" Content="X" Cursor="Hand" VerticalAlignment="Top"/>
+      </Grid>
+
+      <Border Background="$bgSub" BorderBrush="$bdr" BorderThickness="1" CornerRadius="12" Padding="13,11" Margin="0,0,0,12">
+        <StackPanel>
+          <TextBlock Text="$tChangeLbl" FontSize="10" FontWeight="Bold" Foreground="$accent" Margin="0,0,0,5"/>
+          <TextBlock Text="$escSummary" FontSize="12.5" Foreground="$fgMain" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="$tNote" FontSize="11.5" Foreground="$fgMuted" TextWrapping="Wrap" Margin="2,0,2,18"/>
+
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Button x:Name="BtnUpdLater" Grid.Column="1" Content="$tLater" Padding="16,9" Margin="0,0,8,0" FontSize="12.5" FontWeight="SemiBold" Foreground="$fgMain" Background="$btnSecBg" BorderBrush="$bdr" BorderThickness="1" Cursor="Hand">
+          <Button.Template>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </ControlTemplate>
+          </Button.Template>
+        </Button>
+        <Button x:Name="BtnUpdNow" Grid.Column="2" Content="$tUpdate" Padding="18,9" FontSize="12.5" FontWeight="SemiBold" Foreground="White" Background="$accent" BorderThickness="0" Cursor="Hand">
+          <Button.Template>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="#06695F"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Button.Template>
+        </Button>
+      </Grid>
+    </StackPanel>
+  </Border>
+</Window>
+"@
+    $dlg = [Windows.Markup.XamlReader]::Parse($xaml)
+    if ($OwnerWindow) { $dlg.Owner = $OwnerWindow }
+    $dlg.Add_MouseLeftButtonDown({ try { $this.DragMove() } catch { } })
+    $script:HubUpdDialogChoice = $false
+    $dlg.FindName('BtnUpdClose').Add_Click({ $script:HubUpdDialogChoice = $false; $dlg.Close() })
+    $dlg.FindName('BtnUpdLater').Add_Click({ $script:HubUpdDialogChoice = $false; $dlg.Close() })
+    $dlg.FindName('BtnUpdNow').Add_Click({ $script:HubUpdDialogChoice = $true; $dlg.Close() })
+    $null = $dlg.ShowDialog()
+    return [bool]$script:HubUpdDialogChoice
+}
+
 function Initialize-HubDashboard {
     $script:HubAccounts=@();$script:HubLastRefresh=Get-Date
     $script:HubWorker=$null;$script:HubLogSignature=$null
@@ -696,16 +807,18 @@ function Initialize-HubDashboard {
                                 $null=git -C $Dir fetch origin main 2>&1
                                 if($LASTEXITCODE -ne 0){return [pscustomobject]@{HasUpdate=$false;Behind=0;Sha=''}}
                                 $behind=[int](git -C $Dir rev-list --count 'HEAD..origin/main' 2>$null)
-                                return [pscustomobject]@{HasUpdate=($behind -gt 0);Behind=$behind;Sha=''}
+                                $sum=if($behind -gt 0){[string](git -C $Dir log -1 --pretty=%s origin/main 2>$null)}else{''}
+                                return [pscustomobject]@{HasUpdate=($behind -gt 0);Behind=$behind;Sha='';Summary=$sum}
                             } else {
                                 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
                                 $resp=Invoke-RestMethod -Uri $RepoApi -Headers @{'User-Agent'='Antigravity-Auto-Hub'} -TimeoutSec 10 -ErrorAction Stop
                                 $remoteSha=[string]$resp.sha
+                                $remoteMsg=if($resp.commit -and $resp.commit.message){[string]$resp.commit.message}else{''}
                                 $verFile=Join-Path $Dir '.hub-version'
                                 $localSha=if(Test-Path -LiteralPath $verFile){(Get-Content -LiteralPath $verFile -Raw -ErrorAction SilentlyContinue).Trim()}else{''}
-                                return [pscustomobject]@{HasUpdate=([bool]$remoteSha -and $localSha -ne $remoteSha);Behind=1;Sha=$remoteSha}
+                                return [pscustomobject]@{HasUpdate=([bool]$remoteSha -and $localSha -ne $remoteSha);Behind=1;Sha=$remoteSha;Summary=$remoteMsg}
                             }
-                        } catch { return [pscustomobject]@{HasUpdate=$false;Behind=0;Sha=''} }
+                        } catch { return [pscustomobject]@{HasUpdate=$false;Behind=0;Sha='';Summary=''} }
                     }).AddArgument($baseDir).AddArgument($script:HubRepoUrl).AddArgument($script:HubRepoApi)
                     $script:HubUpdAsync=$script:HubUpdWorker.BeginInvoke()
                     $script:HubUpdPollTimer=New-Object Windows.Threading.DispatcherTimer
@@ -725,10 +838,8 @@ function Initialize-HubDashboard {
                             $msg=(Get-HubText UpdateAvailable) -f $res.Behind
                             if($txtU){$txtU.Text=$msg}
                             if($btnA){$btnA.Visibility='Visible'}
-                            $popupTitle="C$([char]0x00F3) b$([char]0x1EA3)n c$([char]0x1EAD)p nh$([char]0x1EAD)t m$([char]0x1EDB)i $([char]0x00B7) Antigravity Auto-Hub"
-                            $popupBody="$msg`n`nB$([char]0x1EA1)n c$([char]0x00F3) mu$([char]0x1ED1)n c$([char]0x1EAD)p nh$([char]0x1EAD)t ngay b$([char]0x00E2)y gi$([char]0x1EDD) kh$([char]0x00F4)ng?`n(Hub v$([char]0x00E0) Daemon s$([char]0x1EBD) t$([char]0x1EF1) kh$([char]0x1EDF)i $([char]0x0111)$([char]0x1ED9)ng l$([char]0x1EA1)i, to$([char]0x00E0)n b$([char]0x1ED9) t$([char]0x00E0)i kho$([char]0x1EA3)n v$([char]0x00E0) c$([char]0x00E0)i $([char]0x0111)$([char]0x1EB7)t $([char]0x0111)$([char]0x01B0)$([char]0x1EE3)c gi$([char]0x1EEF) nguy$([char]0x00EA)n.)"
-                            $ans=[Windows.MessageBox]::Show($window,$popupBody,$popupTitle,[Windows.MessageBoxButton]::YesNo,[Windows.MessageBoxImage]::Information)
-                            if($ans -eq [Windows.MessageBoxResult]::Yes){
+                            $doUpdate=Show-HubUpdateDialog -OwnerWindow $window -Behind ([int]$res.Behind) -Summary ([string]$res.Summary)
+                            if($doUpdate){
                                 & $script:InvokeHubApplyUpdate
                             }
                         }
