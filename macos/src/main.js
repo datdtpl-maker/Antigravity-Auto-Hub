@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, shell, nativeImage, dialog } = require('electron');
 
 const {
   BASE_DIR,
@@ -213,6 +213,48 @@ function createTray() {
   updateTrayMenu();
 }
 
+async function checkGithubUpdate() {
+  try {
+    const res = await fetch(GITHUB_RELEASES_API, {
+      headers: { 'User-Agent': 'Antigravity-Auto-Hub-macOS' },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!res.ok) {
+      return { ok: true, hasUpdate: false, currentVersion: app.getVersion(), latestVersion: app.getVersion(), url: GITHUB_RELEASES_URL };
+    }
+    const data = await res.json();
+    const latestTag = String(data.tag_name || '').replace(/^v/i, '').replace(/-macos$/i, '');
+    const current = app.getVersion();
+    const hasUpdate = Boolean(latestTag && latestTag !== current);
+    return {
+      ok: true,
+      hasUpdate,
+      currentVersion: current,
+      latestVersion: latestTag || current,
+      url: data.html_url || GITHUB_RELEASES_URL
+    };
+  } catch (err) {
+    return { ok: false, message: err.message };
+  }
+}
+
+async function promptStartupUpdateIfAvailable() {
+  const res = await checkGithubUpdate();
+  if (!res.ok || !res.hasUpdate || !mainWindow || mainWindow.isDestroyed()) return;
+  const choice = await dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'Có bản cập nhật mới · Antigravity Auto-Hub',
+    message: `Phát hiện phiên bản mới v${res.latestVersion} (hiện tại v${res.currentVersion})`,
+    detail: 'Bấm "Cập nhật ngay" để mở trang tải bộ cài mới nhất từ GitHub Releases.',
+    buttons: ['Cập nhật ngay', 'Để sau'],
+    defaultId: 0,
+    cancelId: 1
+  });
+  if (choice.response === 0 && res.url) {
+    shell.openExternal(res.url);
+  }
+}
+
 function registerIpc() {
   ipcMain.handle('hub:getSnapshot', () => buildSnapshot());
 
@@ -264,31 +306,11 @@ function registerIpc() {
   });
 
   ipcMain.handle('hub:checkUpdate', async () => {
-    try {
-      const res = await fetch(GITHUB_RELEASES_API, {
-        headers: { 'User-Agent': 'Antigravity-Auto-Hub-macOS' },
-        signal: AbortSignal.timeout(10000)
-      });
-      if (!res.ok) {
-        return { ok: true, hasUpdate: false, currentVersion: app.getVersion(), latestVersion: app.getVersion(), url: GITHUB_RELEASES_URL };
-      }
-      const data = await res.json();
-      const latestTag = String(data.tag_name || '').replace(/^v/i, '');
-      const current = app.getVersion();
-      const hasUpdate = Boolean(latestTag && latestTag !== current);
-      if (hasUpdate) {
-        showNativeNotification('Antigravity Auto-Hub', `Có phiên bản mới v${latestTag} trên GitHub!`);
-      }
-      return {
-        ok: true,
-        hasUpdate,
-        currentVersion: current,
-        latestVersion: latestTag || current,
-        url: data.html_url || GITHUB_RELEASES_URL
-      };
-    } catch (err) {
-      return { ok: false, message: err.message };
+    const res = await checkGithubUpdate();
+    if (res.ok && res.hasUpdate) {
+      showNativeNotification('Antigravity Auto-Hub', `Có phiên bản mới v${res.latestVersion} trên GitHub!`);
     }
+    return res;
   });
 }
 
@@ -312,6 +334,7 @@ if (!gotLock) {
     createWindow();
     createTray();
     startDaemonLoop();
+    setTimeout(() => { promptStartupUpdateIfAvailable().catch(() => {}); }, 3000);
 
     app.on('activate', () => {
       if (mainWindow) mainWindow.show();

@@ -612,7 +612,7 @@ function Initialize-HubDashboard {
                 } finally { $ErrorActionPreference=$prevEap }
             } catch { if($txtU){$txtU.Text=Get-HubText UpdateError} }
         })
-        $btnAppUpd.Add_Click({
+        $script:InvokeHubApplyUpdate={
             $txtU=$window.FindName('TxtUpdateStatus');$btnA=$window.FindName('BtnApplyUpdate')
             try {
                 $prevEap=$ErrorActionPreference;$ErrorActionPreference='Continue'
@@ -644,7 +644,7 @@ function Initialize-HubDashboard {
                             [IO.Compression.ZipFile]::ExtractToDirectory($zipPath,$extDir)
                             $srcDir=Get-ChildItem -LiteralPath $extDir -Directory | Select-Object -First 1
                             if(-not $srcDir){throw 'empty archive'}
-                            $skip=@('accounts','work','backups','.git','hub-config.json','oauth.local.clixml','rotation-state.json','current_active.txt','rotator.log','.hub-version')
+                            $skip=@('accounts','work','backups','.git','hub-config.json','oauth.local.clixml','oauth.unified.clixml','totp.local.clixml','rotation-state.json','current_active.txt','rotator.log','.hub-version')
                             foreach($entry in (Get-ChildItem -LiteralPath $srcDir.FullName -Force)){
                                 if($entry.Name -in $skip){continue}
                                 $dest=Join-Path $baseDir $entry.Name
@@ -674,7 +674,70 @@ function Initialize-HubDashboard {
                     }
                 } catch { }
             } catch { if($txtU){$txtU.Text=Get-HubText UpdateError} }
-        })
+        }
+        $btnAppUpd.Add_Click({ & $script:InvokeHubApplyUpdate })
+        if(-not $Preview){
+            $script:HubUpdDelayTimer=New-Object Windows.Threading.DispatcherTimer
+            $script:HubUpdDelayTimer.Interval=[TimeSpan]::FromSeconds(2.5)
+            $script:HubUpdDelayTimer.Add_Tick({
+                $script:HubUpdDelayTimer.Stop()
+                try {
+                    $script:HubUpdWorker=[powershell]::Create()
+                    $null=$script:HubUpdWorker.AddScript({
+                        param($Dir,$RepoUrl,$RepoApi)
+                        $ErrorActionPreference='Continue'
+                        try {
+                            $hasGit=(Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $Dir '.git'))
+                            if($hasGit){
+                                $env:GIT_TERMINAL_PROMPT='0';$env:GCM_INTERACTIVE='never'
+                                $curRemote=(git -C $Dir remote get-url origin 2>$null)
+                                if(-not $curRemote){$null=git -C $Dir remote add origin $RepoUrl 2>&1}
+                                elseif($curRemote.Trim() -ne $RepoUrl){$null=git -C $Dir remote set-url origin $RepoUrl 2>&1}
+                                $null=git -C $Dir fetch origin main 2>&1
+                                if($LASTEXITCODE -ne 0){return [pscustomobject]@{HasUpdate=$false;Behind=0;Sha=''}}
+                                $behind=[int](git -C $Dir rev-list --count 'HEAD..origin/main' 2>$null)
+                                return [pscustomobject]@{HasUpdate=($behind -gt 0);Behind=$behind;Sha=''}
+                            } else {
+                                [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+                                $resp=Invoke-RestMethod -Uri $RepoApi -Headers @{'User-Agent'='Antigravity-Auto-Hub'} -TimeoutSec 10 -ErrorAction Stop
+                                $remoteSha=[string]$resp.sha
+                                $verFile=Join-Path $Dir '.hub-version'
+                                $localSha=if(Test-Path -LiteralPath $verFile){(Get-Content -LiteralPath $verFile -Raw -ErrorAction SilentlyContinue).Trim()}else{''}
+                                return [pscustomobject]@{HasUpdate=([bool]$remoteSha -and $localSha -ne $remoteSha);Behind=1;Sha=$remoteSha}
+                            }
+                        } catch { return [pscustomobject]@{HasUpdate=$false;Behind=0;Sha=''} }
+                    }).AddArgument($baseDir).AddArgument($script:HubRepoUrl).AddArgument($script:HubRepoApi)
+                    $script:HubUpdAsync=$script:HubUpdWorker.BeginInvoke()
+                    $script:HubUpdPollTimer=New-Object Windows.Threading.DispatcherTimer
+                    $script:HubUpdPollTimer.Interval=[TimeSpan]::FromMilliseconds(400)
+                    $script:HubUpdPollTimer.Add_Tick({
+                        if(-not $script:HubUpdAsync -or -not $script:HubUpdAsync.IsCompleted){return}
+                        $script:HubUpdPollTimer.Stop()
+                        $res=$null
+                        try { $res=@($script:HubUpdWorker.EndInvoke($script:HubUpdAsync)) | Select-Object -Last 1 } catch { }
+                        finally {
+                            if($script:HubUpdWorker){$script:HubUpdWorker.Dispose();$script:HubUpdWorker=$null}
+                            $script:HubUpdAsync=$null
+                        }
+                        if($res -and $res.HasUpdate){
+                            if($res.Sha){$script:PendingUpdateSha=[string]$res.Sha}
+                            $txtU=$window.FindName('TxtUpdateStatus');$btnA=$window.FindName('BtnApplyUpdate')
+                            $msg=(Get-HubText UpdateAvailable) -f $res.Behind
+                            if($txtU){$txtU.Text=$msg}
+                            if($btnA){$btnA.Visibility='Visible'}
+                            $popupTitle="C$([char]0x00F3) b$([char]0x1EA3)n c$([char]0x1EAD)p nh$([char]0x1EAD)t m$([char]0x1EDB)i $([char]0x00B7) Antigravity Auto-Hub"
+                            $popupBody="$msg`n`nB$([char]0x1EA1)n c$([char]0x00F3) mu$([char]0x1ED1)n c$([char]0x1EAD)p nh$([char]0x1EAD)t ngay b$([char]0x00E2)y gi$([char]0x1EDD) kh$([char]0x00F4)ng?`n(Hub v$([char]0x00E0) Daemon s$([char]0x1EBD) t$([char]0x1EF1) kh$([char]0x1EDF)i $([char]0x0111)$([char]0x1ED9)ng l$([char]0x1EA1)i, to$([char]0x00E0)n b$([char]0x1ED9) t$([char]0x00E0)i kho$([char]0x1EA3)n v$([char]0x00E0) c$([char]0x00E0)i $([char]0x0111)$([char]0x1EB7)t $([char]0x0111)$([char]0x01B0)$([char]0x1EE3)c gi$([char]0x1EEF) nguy$([char]0x00EA)n.)"
+                            $ans=[Windows.MessageBox]::Show($window,$popupBody,$popupTitle,[Windows.MessageBoxButton]::YesNo,[Windows.MessageBoxImage]::Information)
+                            if($ans -eq [Windows.MessageBoxResult]::Yes){
+                                & $script:InvokeHubApplyUpdate
+                            }
+                        }
+                    })
+                    $script:HubUpdPollTimer.Start()
+                } catch { }
+            })
+            $script:HubUpdDelayTimer.Start()
+        }
     }
     Update-HubSettingsUi
     $window.FindName('SearchAccounts').Add_TextChanged({Update-HubAccountView})
