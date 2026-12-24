@@ -6,6 +6,7 @@ const {
   getSelectedModelQuota,
   getFamilyRing
 } = require('../src/core/quota');
+const { generateTotp } = require('../src/core/totp');
 
 function test(name, fn) {
   fn();
@@ -65,14 +66,41 @@ test('convertAccountPlan recognizes Free, Pro, Ultra', () => {
 });
 
 test('convertToModelDisplayName maps raw transcript IDs accurately', () => {
-  assert.strictEqual(convertToModelDisplayName('gemini-4-neon-medium'), 'Gemini 4 Neon (Medium)');
-  assert.strictEqual(convertToModelDisplayName('gemini-4-neon-xhigh'), 'Gemini 4 Neon (XHigh)');
-  assert.strictEqual(convertToModelDisplayName('gemini-4-carbon-medium'), 'Gemini 4 Carbon (Medium)');
-  assert.strictEqual(convertToModelDisplayName('gemini-4-hydrogen-tiered-high'), 'Gemini 4 Hydrogen (High)');
+  assert.strictEqual(convertToModelDisplayName('gemini-4-neon-medium'), 'Gemini Neon (Medium)');
+  assert.strictEqual(convertToModelDisplayName('gemini-4-neon-xhigh'), 'Gemini Neon (XHigh)');
+  assert.strictEqual(convertToModelDisplayName('gemini-4-carbon-medium'), 'Gemini Carbon (Medium)');
+  assert.strictEqual(convertToModelDisplayName('gemini-4-hydrogen-tiered-high'), 'Gemini Hydrogen (High)');
+  assert.strictEqual(convertToModelDisplayName('gemini-helium-tiered-xhigh'), 'Gemini Helium (XHigh)');
   assert.strictEqual(convertToModelDisplayName('gemini-3-flash'), 'Gemini 3 Flash');
   assert.strictEqual(convertToModelDisplayName('claude-opus-5-5-medium'), 'Claude Opus 5.5 (Medium)');
   assert.strictEqual(convertToModelDisplayName('claude-sonnet-5-5-high'), 'Claude Sonnet 5.5 (High)');
   assert.strictEqual(convertToModelDisplayName('claude-sonnet-4-6'), 'Claude Sonnet 4.6 (Thinking)');
+});
+
+test('Unified All Models quota summary parses Gemini buckets', () => {
+  const resp = {
+    groups: [
+      {
+        displayName: 'All Models',
+        description: 'Gemini Pro, Gemini Flash, and Claude/GPT models',
+        buckets: [
+          { bucketId: 'gemini-4-neon-high', displayName: 'Gemini Neon (High)', remainingFraction: 0.75 },
+          { bucketId: 'gemini-4-carbon-medium', displayName: 'Gemini Carbon (Medium)', remainingFraction: 0.9 },
+          { bucketId: 'claude-opus-5-5-high', displayName: 'Claude Opus 5.5 (High)', remainingFraction: 1 }
+        ]
+      }
+    ]
+  };
+  const q = convertQuotaSummary(resp);
+  assert.strictEqual(q.Gemini5H, 0.75);
+  assert.strictEqual(q.GeminiWeekly, 0.75);
+});
+
+test('TOTP RFC 6238 test vector matches 287082 at t=59', () => {
+  const r1 = generateTotp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', { unixTime: 59 });
+  const r2 = generateTotp('otpauth://totp/Google:test@gmail.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', { unixTime: 59 });
+  assert.strictEqual(r1.code, '287082');
+  assert.strictEqual(r2.code, '287082');
 });
 
 test('getSelectedModelQuota and getFamilyRing compute minimum remaining', () => {

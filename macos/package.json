@@ -1,6 +1,6 @@
 ﻿{
   "name": "antigravity-auto-hub-macos",
-  "version": "2.2.2",
+  "version": "2.3.0",
   "description": "Antigravity Multi-Account Hub & Auto-Quota Rotator for macOS",
   "main": "src/main.js",
   "scripts": {
@@ -13,7 +13,7 @@
   "license": "MIT",
   "devDependencies": {
     "electron": "^35.0.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^26.0.12"
   },
   "build": {
     "appId": "com.datdtpl.antigravity.autohub",

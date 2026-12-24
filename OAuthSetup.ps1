@@ -26,7 +26,7 @@ function Get-InstalledOAuthClients {
                     $lastEnd[$i]=$start+$match.Length
                 }
             }
-            if ($ids.Count -gt 4 -or $secrets.Count -gt 4) { throw 'SetupOAuthUnsupported' }
+            if ($ids.Count -gt 12 -or $secrets.Count -gt 12) { throw 'SetupOAuthUnsupported' }
             $carry=$text.Substring([Math]::Max(0,$text.Length-256))
             $position+=$count
         }

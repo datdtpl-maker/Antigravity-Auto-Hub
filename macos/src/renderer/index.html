@@ -44,6 +44,7 @@
           <div id="pageSubtitle" class="page-subtitle">Mọi tài khoản. Mọi model. Một góc nhìn.</div>
         </div>
         <div class="header-actions">
+          <button id="btnTotpOpen" class="btn-outline">2FA Authen</button>
           <button id="btnThemeToggle" class="btn-outline" title="Đổi giao diện Sáng / Tối AMOLED">Đổi giao diện</button>
           <button id="btnSaveCurrent" class="btn-outline">Lưu acc hiện tại</button>
           <button id="btnAddAccount" class="btn-primary">+ Thêm tài khoản</button>
@@ -239,6 +240,38 @@
         <button id="btnCloseModal" class="btn-outline">Đóng</button>
       </div>
       <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: 2FA AUTHENTICATOR -->
+  <div id="totpModal" class="modal hidden">
+    <div class="modal-card" style="width:480px">
+      <div class="modal-head">
+        <h3>2FA Authenticator (TOTP) · Antigravity Hub</h3>
+        <button id="btnCloseTotp" class="btn-outline">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <div class="card" style="padding:12px">
+          <div class="setting-desc" style="margin-bottom:6px">Dán Secret Key Base32 hoặc link otpauth://</div>
+          <input id="totpSecretInput" type="text" class="search-box" style="width:100%;font-family:monospace;margin-bottom:10px" placeholder="VD: JBSWY3DPEHPK3PXP" />
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <div>
+              <span id="totpQuickDisplay" style="font-family:monospace;font-size:24px;font-weight:700;color:var(--accent)">--- ---</span>
+              <span id="totpQuickTimer" class="muted-small" style="margin-left:8px"></span>
+            </div>
+            <button id="btnTotpCopyQuick" class="btn-primary">Copy mã</button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <input id="totpNameInput" type="text" class="search-box" style="flex:1" placeholder="Tên tài khoản để lưu (tùy chọn)" />
+            <button id="btnTotpSave" class="btn-outline">Lưu 2FA</button>
+          </div>
+          <div id="totpFeedback" class="saved-msg" style="margin-top:6px"></div>
+        </div>
+        <div>
+          <h4 style="font-size:11px;color:var(--muted);margin-bottom:6px">KHO 2FA ĐÃ LƯU</h4>
+          <div id="totpVaultList"></div>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -90,7 +90,7 @@ try {
     [IO.File]::WriteAllText($binary,'unknown application layout')
     Assert-Failure {Get-InstalledOAuthClients $binary} 'SetupOAuthUnsupported'
     Assert-Failure {Get-InstalledOAuthClients (Join-Path $fixture 'missing.exe')} 'SetupAntigravityMissing'
-    [IO.File]::WriteAllText($binary,((1..5|ForEach-Object {"123456789012-$('a'*31)$_"+'.apps.googleusercontent.com'}) -join "`0")+"`0"+$secret1)
+    [IO.File]::WriteAllText($binary,((1..13|ForEach-Object {"123456789012-$('a'*31)$_"+'.apps.googleusercontent.com'}) -join "`0")+"`0"+$secret1)
     Assert-Failure {Get-InstalledOAuthClients $binary} 'SetupOAuthUnsupported'
     $message=Get-OAuthSetupFailureMessage 'unexpected sensitive message'
     Assert ($message -notmatch 'sensitive') 'Installer error output never repeats unknown exception details'

@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
-const { OAUTH_FILE, writeAtomicText } = require('./storage');
+const { BASE_DIR, OAUTH_FILE, writeAtomicText } = require('./storage');
 const { getStoredCredential, getRefreshToken } = require('./keychain');
+
+const UNIFIED_OAUTH_FILE = path.join(BASE_DIR, 'oauth.unified.json');
 
 const MAC_LS_CANDIDATES = [
   '/Applications/Antigravity.app/Contents/Resources/bin/language_server',
@@ -11,6 +13,7 @@ const MAC_LS_CANDIDATES = [
 ];
 
 let cachedOAuth = null;
+let cachedUnifiedOAuth = null;
 
 function findMacLanguageServer() {
   for (const p of MAC_LS_CANDIDATES) {
@@ -32,7 +35,7 @@ function extractOAuthCandidatesFromBinary(binaryPath) {
   const secretRe = /GOCSPX-[A-Za-z0-9_-]{28}/g;
 
   const fd = fs.openSync(binaryPath, 'r');
-  const chunkSize = 1024 * 1024;
+  const chunkSize = 2 * 1024 * 1024;
   const buf = Buffer.alloc(chunkSize);
   let carry = '';
   try {
@@ -42,7 +45,7 @@ function extractOAuthCandidatesFromBinary(binaryPath) {
       let m;
       while ((m = idRe.exec(text)) !== null) ids.add(m[0]);
       while ((m = secretRe.exec(text)) !== null) secrets.add(m[0]);
-      if (ids.size > 6 || secrets.size > 6) break;
+      if (ids.size > 12 || secrets.size > 12) break;
       carry = text.slice(Math.max(0, text.length - 256));
     }
   } finally {
@@ -75,6 +78,17 @@ async function postTokenRefresh(clientId, clientSecret, refreshToken) {
   return data;
 }
 
+function readOAuthJson(filePath) {
+  if (!fs.existsSync(filePath)) return null;
+  try {
+    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    if (raw.clientId && raw.clientSecret) {
+      return { clientId: String(raw.clientId), clientSecret: String(raw.clientSecret) };
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
 function loadSavedOAuth() {
   if (cachedOAuth && cachedOAuth.clientId && cachedOAuth.clientSecret) return cachedOAuth;
   if (process.env.ANTIGRAVITY_GOOGLE_CLIENT_ID && process.env.ANTIGRAVITY_GOOGLE_CLIENT_SECRET) {
@@ -84,14 +98,34 @@ function loadSavedOAuth() {
     };
     return cachedOAuth;
   }
-  if (fs.existsSync(OAUTH_FILE)) {
-    try {
-      const raw = JSON.parse(fs.readFileSync(OAUTH_FILE, 'utf8'));
-      if (raw.clientId && raw.clientSecret) {
-        cachedOAuth = { clientId: String(raw.clientId), clientSecret: String(raw.clientSecret) };
-        return cachedOAuth;
+  const saved = readOAuthJson(OAUTH_FILE);
+  if (saved) cachedOAuth = saved;
+  return cachedOAuth;
+}
+
+function loadUnifiedOAuth() {
+  if (cachedUnifiedOAuth && cachedUnifiedOAuth.clientId && cachedUnifiedOAuth.clientSecret) return cachedUnifiedOAuth;
+  const saved = readOAuthJson(UNIFIED_OAUTH_FILE);
+  if (saved) cachedUnifiedOAuth = saved;
+  return cachedUnifiedOAuth;
+}
+
+async function discoverMatchingOAuthPair(refreshToken, excludeClientId = '', savePath = OAUTH_FILE) {
+  const lsPath = findMacLanguageServer();
+  const { clientIds, secrets } = extractOAuthCandidatesFromBinary(lsPath);
+  for (const cid of clientIds) {
+    if (excludeClientId && cid === excludeClientId) continue;
+    for (const sec of secrets) {
+      try {
+        const res = await postTokenRefresh(cid, sec, refreshToken);
+        const pair = { clientId: cid, clientSecret: sec };
+        writeAtomicText(savePath, JSON.stringify(pair), 0o600);
+        return { pair, response: res };
+      } catch (e) {
+        if (['invalid_client', 'invalid_grant', 'unauthorized_client'].includes(e.code)) continue;
+        throw e;
       }
-    } catch { /* ignore */ }
+    }
   }
   return null;
 }
@@ -109,38 +143,68 @@ async function ensureOAuthConfig(sampleRefreshToken = '') {
   }
   if (!rt) throw new Error('SetupOAuthLoginRequired');
 
-  const lsPath = findMacLanguageServer();
-  const { clientIds, secrets } = extractOAuthCandidatesFromBinary(lsPath);
-  for (const cid of clientIds) {
-    for (const sec of secrets) {
-      try {
-        await postTokenRefresh(cid, sec, rt);
-        cachedOAuth = { clientId: cid, clientSecret: sec };
-        writeAtomicText(OAUTH_FILE, JSON.stringify(cachedOAuth), 0o600);
-        return cachedOAuth;
-      } catch (e) {
-        if (['invalid_client', 'invalid_grant', 'unauthorized_client'].includes(e.code)) continue;
-        throw e;
-      }
-    }
-  }
-  throw new Error('SetupOAuthNoMatch');
+  const found = await discoverMatchingOAuthPair(rt, '', OAUTH_FILE);
+  if (!found) throw new Error('SetupOAuthNoMatch');
+  cachedOAuth = found.pair;
+  return cachedOAuth;
 }
 
 async function getFreshToken(tokenObj) {
   const rt = getRefreshToken(tokenObj);
   if (!rt) throw new Error('Refresh token unavailable.');
-  const oauth = await ensureOAuthConfig(rt);
-  const res = await postTokenRefresh(oauth.clientId, oauth.clientSecret, rt);
+  const isUnified = Boolean(tokenObj && tokenObj.unified === true);
+  const primary = loadSavedOAuth();
+  const unified = loadUnifiedOAuth();
+
+  const pairs = [];
+  if (isUnified && unified) pairs.push({ pair: unified, isUni: true });
+  if (primary) pairs.push({ pair: primary, isUni: false });
+  if (!isUnified && unified) pairs.push({ pair: unified, isUni: true });
+
+  let res = null;
+  let usedUnified = isUnified;
+  let lastErr = null;
+
+  for (const entry of pairs) {
+    try {
+      res = await postTokenRefresh(entry.pair.clientId, entry.pair.clientSecret, rt);
+      usedUnified = entry.isUni;
+      break;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+
+  if (!res) {
+    const targetFile = primary ? UNIFIED_OAUTH_FILE : OAUTH_FILE;
+    const found = await discoverMatchingOAuthPair(rt, primary ? primary.clientId : '', targetFile);
+    if (found) {
+      res = found.response;
+      if (primary) {
+        cachedUnifiedOAuth = found.pair;
+        usedUnified = true;
+      } else {
+        cachedOAuth = found.pair;
+      }
+    }
+  }
+
+  if (!res) throw lastErr || new Error('SetupOAuthNoMatch');
+
   const expiry = new Date(Date.now() + (Number(res.expires_in) || 3600) * 1000).toISOString();
-  return {
+  const out = {
+    auth_method: 'consumer',
     token: {
       access_token: res.access_token,
       token_type: 'Bearer',
-      refresh_token: rt,
+      refresh_token: res.refresh_token || rt,
       expiry
     }
   };
+  if (isUnified || usedUnified) out.unified = true;
+  if (tokenObj && tokenObj.id_token_email) out.id_token_email = String(tokenObj.id_token_email);
+  if (tokenObj && tokenObj.writer_id) out.writer_id = String(tokenObj.writer_id);
+  return out;
 }
 
 async function getCredentialEmail(rawJson) {
@@ -159,6 +223,7 @@ async function getCredentialEmail(rawJson) {
 module.exports = {
   findMacLanguageServer,
   loadSavedOAuth,
+  loadUnifiedOAuth,
   ensureOAuthConfig,
   getFreshToken,
   getCredentialEmail

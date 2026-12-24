@@ -10,6 +10,10 @@ contextBridge.exposeInMainWorld('hubApi', {
   openFolder: () => ipcRenderer.invoke('hub:openFolder'),
   openExternal: (url) => ipcRenderer.invoke('hub:openExternal', url),
   checkUpdate: () => ipcRenderer.invoke('hub:checkUpdate'),
+  totpList: () => ipcRenderer.invoke('hub:totpList'),
+  totpQuick: (secret) => ipcRenderer.invoke('hub:totpQuick', secret),
+  totpSave: (name, secret) => ipcRenderer.invoke('hub:totpSave', { name, secret }),
+  totpDelete: (name) => ipcRenderer.invoke('hub:totpDelete', name),
   onTriggerRefresh: (cb) => ipcRenderer.on('trigger-refresh', () => cb()),
   onDaemonTick: (cb) => ipcRenderer.on('daemon-tick', () => cb())
 });

@@ -46,19 +46,13 @@ function getModelQuotaFamily(id, name) {
 function convertToModelDisplayName(modelId) {
   if (!modelId) return '';
   const id = String(modelId).trim();
-  let m = id.match(/^gemini-4-(neon|argon|hydrogen|carbon)-(?:tiered-)?(xhigh|high|medium|low)$/i);
-  if (m) {
-    const fam = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
-    const eff = m[2].toLowerCase() === 'xhigh' ? 'XHigh' : m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
-    return `Gemini 4 ${fam} (${eff})`;
-  }
-  m = id.match(/^gemini-(?:4-)?(helium|neon|argon|hydrogen|carbon)-(?:tiered-)?(xhigh|high|medium|low)$/i);
+  let m = id.match(/^gemini-(?:4-)?(helium|neon|argon|hydrogen|carbon)-(?:tiered-)?(xhigh|high|medium|low)$/i);
   if (m) {
     const fam = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
     const eff = m[2].toLowerCase() === 'xhigh' ? 'XHigh' : m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
     return `Gemini ${fam} (${eff})`;
   }
-  if (/^gemini-4-carbon$/i.test(id)) return 'Gemini 4 Carbon';
+  if (/^gemini-(?:4-)?carbon$/i.test(id)) return 'Gemini Carbon';
   m = id.match(/^gemini-3\.8-flash-(high|medium|low)$/i);
   if (m) {
     const eff = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
@@ -81,6 +75,7 @@ function convertQuotaSummary(response) {
   const five = [];
   const weekly = [];
   const argon = [];
+  const allModelsGemini = [];
   const groups = Array.isArray(response?.groups) ? response.groups : [];
   for (const group of groups) {
     const displayName = String(group.displayName || '');
@@ -88,6 +83,7 @@ function convertQuotaSummary(response) {
     if (!/gemini|argon/i.test(groupText) || /orchestrator/i.test(displayName)) continue;
     // Ultra shares Gemini Models with Argon listed in description; match Argon group by displayName only.
     const groupIsArgon = /argon/i.test(displayName);
+    const isAllModels = displayName === 'All Models';
     const buckets = Array.isArray(group.buckets) ? group.buckets : [];
     for (const bucket of buckets) {
       const fraction = toQuotaFraction(bucket.remainingFraction);
@@ -100,8 +96,15 @@ function convertQuotaSummary(response) {
         five.push(fraction);
       } else if (/^(week|weekly|7d)$/i.test(win)) {
         weekly.push(fraction);
+      } else if (isAllModels && !win && /gemini/i.test(`${bucket.bucketId || ''} ${bucket.displayName || ''}`)) {
+        allModelsGemini.push(fraction);
       }
     }
+  }
+  if (!five.length && !weekly.length && allModelsGemini.length) {
+    const minAll = Math.min(...allModelsGemini);
+    five.push(minAll);
+    weekly.push(minAll);
   }
   if (!five.length || !weekly.length) {
     throw new Error('Quota windows unavailable; no rotation.');
@@ -301,6 +304,7 @@ async function getAccountQuotaInfo(tokenFilePath, includeModels = true) {
     let projectId = project.cloudaicompanionProject;
     if (projectId && typeof projectId === 'object') projectId = projectId.id;
     if (!projectId) projectId = project.project;
+    if (!projectId && fresh.unified === true) projectId = 'aicode-consumers';
     if (!projectId || typeof projectId !== 'string') throw new Error('Project ID unavailable.');
 
     let modelsResp = null;

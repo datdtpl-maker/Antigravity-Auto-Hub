@@ -317,6 +317,78 @@ $('btnDownloadUpdate').addEventListener('click', () => {
   if (latestReleaseUrl) window.hubApi.openExternal(latestReleaseUrl);
 });
 
+let totpInterval = null;
+async function refreshTotpModal() {
+  const secret = $('totpSecretInput').value.trim();
+  const quick = secret ? await window.hubApi.totpQuick(secret) : null;
+  $('totpQuickDisplay').textContent = quick ? quick.display : '--- ---';
+  $('totpQuickTimer').textContent = quick ? `(${quick.remaining}s)` : '';
+  $('totpQuickDisplay').dataset.code = quick ? quick.code : '';
+
+  const list = await window.hubApi.totpList();
+  $('totpVaultList').innerHTML = list.length
+    ? list.map((item) => `<div class="detail-item" style="align-items:center">
+        <div>
+          <div style="font-weight:600">${escapeHtml(item.name)}</div>
+          <div class="muted-small">Reset sau ${item.remaining}s</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-family:monospace;font-size:17px;font-weight:700;color:var(--accent)">${escapeHtml(item.display)}</span>
+          <button class="btn-primary" style="padding:4px 10px" data-totp-copy="${escapeHtml(item.code)}">Copy</button>
+          <button class="btn-danger-sm" data-totp-del="${escapeHtml(item.name)}">✕</button>
+        </div>
+      </div>`).join('')
+    : '<div class="setting-desc">Chưa lưu mã 2FA nào.</div>';
+}
+
+$('btnTotpOpen').addEventListener('click', async () => {
+  $('totpModal').classList.remove('hidden');
+  $('totpFeedback').textContent = '';
+  await refreshTotpModal();
+  if (!totpInterval) totpInterval = setInterval(refreshTotpModal, 1000);
+});
+
+$('btnCloseTotp').addEventListener('click', () => {
+  $('totpModal').classList.add('hidden');
+  if (totpInterval) { clearInterval(totpInterval); totpInterval = null; }
+});
+
+$('totpSecretInput').addEventListener('input', refreshTotpModal);
+
+$('btnTotpCopyQuick').addEventListener('click', async () => {
+  const code = $('totpQuickDisplay').dataset.code || '';
+  if (!code) { $('totpFeedback').textContent = 'Secret Key chưa hợp lệ.'; return; }
+  await navigator.clipboard.writeText(code);
+  $('totpFeedback').textContent = `Đã copy mã ${code} vào Clipboard!`;
+});
+
+$('btnTotpSave').addEventListener('click', async () => {
+  const secret = $('totpSecretInput').value.trim();
+  const name = $('totpNameInput').value.trim() || `Account-${Date.now().toString().slice(-4)}`;
+  const res = await window.hubApi.totpSave(name, secret);
+  if (res.ok) {
+    $('totpSecretInput').value = '';
+    $('totpNameInput').value = '';
+    $('totpFeedback').textContent = `Đã lưu 2FA cho [${name}].`;
+    await refreshTotpModal();
+  } else {
+    $('totpFeedback').textContent = res.message || 'Không lưu được 2FA.';
+  }
+});
+
+$('totpVaultList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  if (btn.dataset.totpCopy) {
+    await navigator.clipboard.writeText(btn.dataset.totpCopy);
+    $('totpFeedback').textContent = `Đã copy mã ${btn.dataset.totpCopy} vào Clipboard!`;
+  } else if (btn.dataset.totpDel) {
+    await window.hubApi.totpDelete(btn.dataset.totpDel);
+    $('totpFeedback').textContent = `Đã xóa 2FA của [${btn.dataset.totpDel}].`;
+    await refreshTotpModal();
+  }
+});
+
 window.hubApi.onTriggerRefresh(() => refreshSnapshot());
 window.hubApi.onDaemonTick(() => refreshSnapshot());
 

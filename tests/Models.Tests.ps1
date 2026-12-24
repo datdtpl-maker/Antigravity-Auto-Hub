@@ -72,8 +72,8 @@ Assert (($quota|ConvertTo-Json -Depth 6) -notmatch 'PRIVATE_SENTINEL') 'Failed A
 $script:summaryFails=$false;$script:catalogCalls=0
 $quota=Get-AccountQuotaInfo 'fixture.json'
 Assert ($quota.Success -and $script:catalogCalls -eq 0) 'Rotation-only scans avoid extra full catalog calls'
-Assert ((ConvertTo-ModelDisplayName 'gemini-4-carbon-medium') -eq 'Gemini 4 Carbon (Medium)') 'Maps Gemini 4 Carbon effort variant'
-Assert ((ConvertTo-ModelDisplayName 'gemini-4-hydrogen-tiered-high') -eq 'Gemini 4 Hydrogen (High)') 'Maps Gemini 4 Hydrogen tiered variant'
+Assert ((ConvertTo-ModelDisplayName 'gemini-4-carbon-medium') -eq 'Gemini Carbon (Medium)') 'Maps Gemini Carbon effort variant'
+Assert ((ConvertTo-ModelDisplayName 'gemini-4-hydrogen-tiered-high') -eq 'Gemini Hydrogen (High)') 'Maps Gemini Hydrogen tiered variant'
 Assert ((ConvertTo-ModelDisplayName 'gemini-helium-tiered-xhigh') -eq 'Gemini Helium (XHigh)') 'Maps Gemini Helium tiered variant'
 Assert ((Get-ModelQuotaFamily 'gemini-helium-high' 'Gemini Helium (High)') -eq 'Helium') 'Recognizes model family Helium'
 Assert ((ConvertTo-ModelDisplayName 'claude-opus-5-5-medium') -eq 'Claude Opus 5.5 (Medium)') 'Maps Claude Opus 5.5 variant'

@@ -16,6 +16,7 @@ const { getAllAccountsQuota, getFamilyRing, getSelectedModelQuota } = require('.
 const { getRuntimeIdentity, getRuntimeSelectedModel } = require('./core/runtimeBridge');
 const { setNotifier, switchActiveAccount, invokeAutoRotationCheck } = require('./core/rotator');
 const { saveCurrentAccount, startInteractiveAccountLogin } = require('./core/accountLogin');
+const { generateTotp, getTotpEntries, saveTotpEntry, removeTotpEntry } = require('./core/totp');
 
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/datdtpl-maker/Antigravity-Auto-Hub/releases/latest';
 const GITHUB_RELEASES_URL = 'https://github.com/datdtpl-maker/Antigravity-Auto-Hub/releases';
@@ -311,6 +312,31 @@ function registerIpc() {
       showNativeNotification('Antigravity Auto-Hub', `Có phiên bản mới v${res.latestVersion} trên GitHub!`);
     }
     return res;
+  });
+
+  ipcMain.handle('hub:totpList', () => {
+    return getTotpEntries().map((e) => {
+      const c = generateTotp(e.secret);
+      return { name: e.name, code: c ? c.code : '', display: c ? c.display : '--- ---', remaining: c ? c.remaining : 0 };
+    });
+  });
+
+  ipcMain.handle('hub:totpQuick', (_e, secret) => {
+    return generateTotp(secret);
+  });
+
+  ipcMain.handle('hub:totpSave', (_e, { name, secret }) => {
+    try {
+      saveTotpEntry(name, secret);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, message: err.message };
+    }
+  });
+
+  ipcMain.handle('hub:totpDelete', (_e, name) => {
+    removeTotpEntry(name);
+    return { ok: true };
   });
 }
 
