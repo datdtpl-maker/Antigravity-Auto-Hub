@@ -48,7 +48,10 @@ function ConvertTo-QuotaFraction {
     param($Value)
     $fraction=0.0
     if($null -ne $Value -and [double]::TryParse([string]$Value,[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$fraction) -and
-        -not [double]::IsNaN($fraction) -and $fraction -ge 0 -and $fraction -le 1){return $fraction}
+        -not [double]::IsNaN($fraction) -and $fraction -ge 0 -and $fraction -le 1.05){
+        if($fraction -gt 1.0){return 1.0}
+        return $fraction
+    }
     return -1.0
 }
 

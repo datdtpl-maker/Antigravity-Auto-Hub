@@ -96,6 +96,26 @@ test('Unified All Models quota summary parses Gemini buckets', () => {
   assert.strictEqual(q.GeminiWeekly, 0.75);
 });
 
+test('Small provider fraction overshoot (<=1.05) clamps to 1.0 while >1.05 is rejected', () => {
+  const resp = {
+    groups: [
+      {
+        displayName: 'Gemini Models',
+        buckets: [
+          { window: '5h', remainingFraction: 0.99976647 },
+          { window: 'weekly', remainingFraction: 1.0017767 }
+        ]
+      }
+    ]
+  };
+  const q = convertQuotaSummary(resp);
+  assert.strictEqual(q.Gemini5H, 0.99976647);
+  assert.strictEqual(q.GeminiWeekly, 1.0);
+  assert.throws(() => convertQuotaSummary({
+    groups: [{ displayName: 'Gemini Models', buckets: [{ window: '5h', remainingFraction: 0.9 }, { window: 'weekly', remainingFraction: 1.1 }] }]
+  }));
+});
+
 test('TOTP RFC 6238 test vector matches 287082 at t=59', () => {
   const r1 = generateTotp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', { unixTime: 59 });
   const r2 = generateTotp('otpauth://totp/Google:test@gmail.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', { unixTime: 59 });

@@ -31,3 +31,8 @@ Assert (-not $q.Success -and $q.ErrorCode -eq 'QuotaUnavailable' -and -not $q.Ve
 $script:quotaMode='valid';$q=Get-AccountQuotaInfo 'fixture.json'
 Assert ($q.Success -and $q.Gemini5H -eq .7 -and $q.GeminiWeekly -eq .8 -and $q.ArgonWeekly -eq .25 -and -not $q.VerificationUrl -and -not $q.ErrorCode) 'Successful rescan clears validation state and reads Gemini 4 Argon quota'
 Assert ($script:capturedUserAgent -like 'antigravity/hub/2.25.0*') 'Quota request sends modern Antigravity Hub User-Agent required for Argon bucket'
+$overshoot=Convert-QuotaSummary ([pscustomobject]@{groups=@([pscustomobject]@{displayName='Gemini Models';buckets=@(
+    [pscustomobject]@{window='5h';remainingFraction=0.99976647}
+    [pscustomobject]@{window='weekly';remainingFraction=1.0017767}
+)})})
+Assert ($overshoot.Gemini5H -eq 0.99976647 -and $overshoot.GeminiWeekly -eq 1.0) 'Small provider fraction overshoot (<=1.05) clamps cleanly to 1.0'

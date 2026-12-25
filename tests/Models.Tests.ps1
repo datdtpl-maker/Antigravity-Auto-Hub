@@ -27,7 +27,8 @@ Assert (($models|Where-Object Family -eq Carbon).Status -eq 'Disabled' -and ($mo
 Assert (($models|Where-Object Family -eq Sonnet).Remaining -eq 0) 'Zero quota remains available but exhausted'
 Assert (($models|Where-Object Family -eq Opus).ResetAt -eq '2026-11-18T00:00:00.0000000Z') 'Reset timestamp is normalized to UTC'
 Assert (($models|ConvertTo-Json) -notmatch 'PRIVATE_SENTINEL|access_token') 'Projection excludes all raw provider fields and secrets'
-foreach($invalid in @($null,'NaN',-0.1,1.01,'Infinity','bad',$true)) {Assert ((ConvertTo-QuotaFraction $invalid) -eq -1) 'Malformed fractions stay unknown'}
+foreach($invalid in @($null,'NaN',-0.1,1.1,'Infinity','bad',$true)) {Assert ((ConvertTo-QuotaFraction $invalid) -eq -1) 'Malformed fractions stay unknown'}
+Assert ((ConvertTo-QuotaFraction 1.0017767) -eq 1.0) 'Minor provider fraction overshoot clamps to 1.0'
 $catalog.models.'claude-opus-5-5-medium'.disabled='true'
 Assert ((Convert-ModelQuotaCatalog $catalog | Where-Object Family -eq Opus).Status -eq 'Unknown') 'Malformed disabled flag is unknown, not guessed enabled'
 $catalog.models.'claude-opus-5-5-medium'.disabled=$false

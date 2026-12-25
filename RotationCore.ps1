@@ -152,7 +152,8 @@ function Convert-QuotaSummary {
             $fraction = 0.0
             if (-not [double]::TryParse([string]$bucket.remainingFraction,
                 [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$fraction)) { continue }
-            if ([double]::IsNaN($fraction) -or $fraction -lt 0 -or $fraction -gt 1) { continue }
+            if ([double]::IsNaN($fraction) -or $fraction -lt 0 -or $fraction -gt 1.05) { continue }
+            if ($fraction -gt 1.0) { $fraction = 1.0 }
             $bucketIsArgon = $groupIsArgon -or ("$($bucket.bucketId) $($bucket.displayName)" -match 'argon')
             if ($bucketIsArgon) {
                 if ($bucket.window -match '^(5h|week|weekly|7d)$' -or -not $bucket.window) { $argon += $fraction }
@@ -193,7 +194,8 @@ function Convert-ArgonModelQuota {
             $fraction=0.0
         } elseif ($null -eq $model.quotaInfo.remainingFraction -or
             -not [double]::TryParse([string]$model.quotaInfo.remainingFraction,[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$fraction) -or
-            [double]::IsNaN($fraction) -or $fraction -lt 0 -or $fraction -gt 1) { $incomplete=$true; continue }
+            [double]::IsNaN($fraction) -or $fraction -lt 0 -or $fraction -gt 1.05) { $incomplete=$true; continue }
+        if ($fraction -gt 1.0) { $fraction = 1.0 }
         $fractions+=$fraction
     }
     if ($entries.Count -gt 0 -and $disabled -eq $entries.Count) {

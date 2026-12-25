@@ -8,8 +8,8 @@ const USER_AGENT = 'antigravity/hub/2.25.0 (os_type=darwin; arch=arm64; aidev_cl
 function toQuotaFraction(val) {
   if (val === null || val === undefined || val === '') return -1.0;
   const num = Number(val);
-  if (!Number.isFinite(num) || num < 0 || num > 1) return -1.0;
-  return num;
+  if (!Number.isFinite(num) || num < 0 || num > 1.05) return -1.0;
+  return num > 1.0 ? 1.0 : num;
 }
 
 function toQuotaReset(val) {
