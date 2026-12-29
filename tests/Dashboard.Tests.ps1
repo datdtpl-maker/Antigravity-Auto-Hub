@@ -31,6 +31,15 @@ try {
     $zeroRing=New-HubQuotaRing 0 'fixture' 'Available'
     $fullRing=New-HubQuotaRing 1 'fixture' 'Available'
     Assert ($zeroRing.Text -eq '0%' -and $emptyRing.Text -ne '0%' -and $fullRing.Text -eq '100%') 'Rings distinguish unknown, exhausted and full quota'
+    $future5h=[datetime]::UtcNow.AddHours(4).AddMinutes(47).AddSeconds(30).ToString('o')
+    $futureWeek=[datetime]::UtcNow.AddDays(6).AddHours(23).AddMinutes(10).ToString('o')
+    Assert ((Format-HubShortCountdown $future5h) -eq '4h 47m' -and (Format-HubShortCountdown $futureWeek) -eq '6d 23h') 'Short countdown formats hours/minutes and days/hours like Antigravity'
+    Assert ((Format-HubShortCountdown ([datetime]::UtcNow.AddSeconds(25).ToString('o'))) -eq '<1m' -and (Format-HubShortCountdown '2020-01-01T00:00:00Z') -eq '') 'Sub-minute countdown shows <1m and stale past dates stay hidden'
+    $resetAcc=ConvertTo-HubAccount ([pscustomobject]@{AccountName='reset.test';Email='reset@example.test';Success=$true;Gemini5H=.05;GeminiWeekly=.75;ArgonWeekly=-1;QuotaGroups=@(
+        [pscustomobject]@{Name='Gemini Models';Window='5h';Remaining=.05;ResetAt=$future5h}
+        [pscustomobject]@{Name='Gemini Models';Window='weekly';Remaining=.75;ResetAt=$futureWeek}
+    );ModelQuotas=@()}) ''
+    Assert ($resetAcc.FiveRing.ResetText -eq '4h 47m' -and $resetAcc.FiveRing.ResetVisibility -eq 'Visible' -and $resetAcc.WeekRing.ResetText -eq '6d 23h' -and $resetAcc.FiveRing.Hint -match '4h 47m') 'FiveRing and WeekRing expose live reset countdowns and enriched tooltips'
     Assert ($fullRing.Geometry -match '24,44' -and $zeroRing.Geometry -eq 'M 24,4') 'Full quota draws a complete circle while zero draws no arc'
     $previousCulture=[Threading.Thread]::CurrentThread.CurrentCulture
     try {

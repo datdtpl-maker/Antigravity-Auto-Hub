@@ -187,7 +187,10 @@ body {
 .badge-plan.Ultra { background: rgba(168,85,247,0.16); color: #9333EA; }
 .badge-plan.Free { background: rgba(100,116,139,0.15); color: var(--muted); }
 
-.ring-cell { display: inline-flex; align-items: center; justify-content: center; }
+.ring-cell { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.ring-reset { font-size: 9.5px; font-weight: 600; color: var(--muted); line-height: 1.1; white-space: nowrap; }
+.ring-reset.warn { color: #B45309; }
+.ring-reset.low { color: #B42318; }
 .act-btns { display: inline-flex; gap: 6px; align-items: center; }
 
 .empty-state { padding: 48px; text-align: center; color: var(--muted); }

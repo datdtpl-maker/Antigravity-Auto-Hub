@@ -9,7 +9,44 @@ function applyTheme(theme) {
   document.body.className = theme === 'Amoled' ? 'theme-amoled' : 'theme-light';
 }
 
-function renderSvgRing(fraction, status = 'Available', title = '') {
+function formatShortCountdown(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const diffSec = Math.floor((d.getTime() - Date.now()) / 1000);
+  if (diffSec <= -300) return '';
+  if (diffSec <= 0) return '0m';
+  const days = Math.floor(diffSec / 86400);
+  if (days >= 1) {
+    const hrs = Math.floor((diffSec % 86400) / 3600);
+    return hrs > 0 ? `${days}d ${hrs}h` : `${days}d`;
+  }
+  const hrs = Math.floor(diffSec / 3600);
+  if (hrs >= 1) {
+    const mins = Math.floor((diffSec % 3600) / 60);
+    return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+  }
+  const mins = Math.floor(diffSec / 60);
+  return mins >= 1 ? `${mins}m` : '<1m';
+}
+
+function getGroupResetAt(acc, groupRe, winRe, excludeRe = /orchestrator|argon/i) {
+  let bestMs = Infinity;
+  let bestIso = '';
+  for (const g of (acc.QuotaGroups || [])) {
+    if (!g.ResetAt) continue;
+    const name = String(g.Name || '');
+    const win = String(g.Window || '');
+    if (groupRe && !groupRe.test(name)) continue;
+    if (excludeRe && excludeRe.test(name)) continue;
+    if (winRe && !winRe.test(win)) continue;
+    const ms = new Date(g.ResetAt).getTime();
+    if (!Number.isNaN(ms) && ms < bestMs) { bestMs = ms; bestIso = g.ResetAt; }
+  }
+  return bestIso;
+}
+
+function renderSvgRing(fraction, status = 'Available', title = '', resetAt = '') {
   const known = status === 'Available' && typeof fraction === 'number' && fraction >= 0;
   const pct = known ? Math.round(fraction * 1000) / 10 : -1;
   const label = known ? `${pct}%` : '—';
@@ -23,13 +60,18 @@ function renderSvgRing(fraction, status = 'Available', title = '') {
     else stroke = '#087F73';
   }
   const dashAttr = known ? `stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"` : 'stroke-dasharray="3 3"';
-  return `<div class="ring-cell" title="${escapeHtml(title)}">
+  const shortCd = (known && resetAt) ? formatShortCountdown(resetAt) : '';
+  const fullTitle = (known && resetAt) ? `${title}\n${formatReset(resetAt)}` : title;
+  const resetCls = fraction <= 0.10 ? 'ring-reset low' : (fraction <= 0.20 ? 'ring-reset warn' : 'ring-reset');
+  const resetHtml = shortCd ? `<span class="${resetCls}">${escapeHtml(shortCd)}</span>` : '';
+  return `<div class="ring-cell" title="${escapeHtml(fullTitle)}">
     <svg width="40" height="40" viewBox="0 0 40 40">
       <circle cx="20" cy="20" r="${r}" fill="none" stroke="rgba(148,163,184,0.25)" stroke-width="3" />
       <circle cx="20" cy="20" r="${r}" fill="none" stroke="${stroke}" stroke-width="3" ${dashAttr}
         stroke-linecap="round" transform="rotate(-90 20 20)" />
       <text x="20" y="23" text-anchor="middle" font-size="9.5" font-weight="700" fill="${stroke}">${label}</text>
     </svg>
+    ${resetHtml}
   </div>`;
 }
 
@@ -41,11 +83,10 @@ function formatReset(iso) {
   if (!iso) return 'Chưa rõ thời điểm đặt lại';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return 'Chưa rõ';
-  const diffMin = Math.max(0, Math.round((d.getTime() - Date.now()) / 60000));
-  const h = Math.floor(diffMin / 60);
-  const m = diffMin % 60;
-  const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  return `Còn ${h}g ${m}p (${timeStr})`;
+  const shortCd = formatShortCountdown(iso);
+  if (!shortCd || shortCd === '0m') return 'Sắp đặt lại';
+  const timeStr = d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return `Còn ${shortCd} (${timeStr})`;
 }
 
 function renderAccounts() {
@@ -70,20 +111,26 @@ function renderAccounts() {
       ? `<button class="btn-outline" data-verify="${escapeHtml(a.VerificationUrl)}">Xác minh</button>`
       : `<button class="btn-outline" data-switch="${escapeHtml(a.AccountName)}" ${a.IsActive ? 'disabled' : ''}>Chuyển</button>`;
 
+    const fiveReset = getGroupResetAt(a, /gemini/i, /^5h$/i);
+    const weekReset = getGroupResetAt(a, /gemini/i, /^(week|weekly|7d)$/i);
+    const claudeReset = getGroupResetAt(a, /claude|gpt/i, /^5h$/i, null) || getGroupResetAt(a, /claude|gpt/i, /^(week|weekly|7d)$/i, null);
+    const opusReset = (a.Rings.Opus.status === 'Available' && a.Rings.Opus.remaining < 0.9995) ? claudeReset : '';
+    const sonnetReset = (a.Rings.Sonnet.status === 'Available' && a.Rings.Sonnet.remaining < 0.9995) ? claudeReset : '';
+
     return `<tr class="${a.IsActive ? 'active-row' : ''}">
       <td class="col-acc">
         <div class="acc-name">${escapeHtml(a.AccountName)}</div>
         <div class="acc-status"><span class="dot ${dotCls}"></span>${statusLabel}</div>
       </td>
       <td><span class="badge-plan ${escapeHtml(a.Plan)}">${escapeHtml(a.Plan)}</span></td>
-      <td>${renderSvgRing(a.Gemini5H, a.Gemini5H >= 0 ? 'Available' : 'Unknown', 'Quota Gemini 5 giờ')}</td>
-      <td>${renderSvgRing(a.GeminiWeekly, a.GeminiWeekly >= 0 ? 'Available' : 'Unknown', 'Quota Gemini Tuần')}</td>
+      <td>${renderSvgRing(a.Gemini5H, a.Gemini5H >= 0 ? 'Available' : 'Unknown', 'Quota Gemini 5 giờ', fiveReset)}</td>
+      <td>${renderSvgRing(a.GeminiWeekly, a.GeminiWeekly >= 0 ? 'Available' : 'Unknown', 'Quota Gemini Tuần', weekReset)}</td>
       <td>${renderSvgRing(a.Rings.Neon.remaining, a.Rings.Neon.status, 'Gemini Neon')}</td>
       <td>${renderSvgRing(a.Rings.Carbon.remaining, a.Rings.Carbon.status, 'Gemini Carbon')}</td>
       <td>${renderSvgRing(a.Rings.Helium.remaining, a.Rings.Helium.status, 'Gemini Helium')}</td>
       <td>${renderSvgRing(a.Rings.Hydrogen.remaining, a.Rings.Hydrogen.status, 'Gemini Hydrogen')}</td>
-      <td>${renderSvgRing(a.Rings.Opus.remaining, a.Rings.Opus.status, 'Claude Opus 5.5')}</td>
-      <td>${renderSvgRing(a.Rings.Sonnet.remaining, a.Rings.Sonnet.status, 'Claude Sonnet 5.5')}</td>
+      <td>${renderSvgRing(a.Rings.Opus.remaining, a.Rings.Opus.status, 'Claude Opus 5.5', opusReset)}</td>
+      <td>${renderSvgRing(a.Rings.Sonnet.remaining, a.Rings.Sonnet.status, 'Claude Sonnet 5.5', sonnetReset)}</td>
       <td class="col-act">
         <div class="act-btns">
           <button class="btn-outline" data-detail="${escapeHtml(a.AccountName)}" title="Xem chi tiết quota">i</button>
@@ -391,5 +438,6 @@ $('totpVaultList').addEventListener('click', async (e) => {
 
 window.hubApi.onTriggerRefresh(() => refreshSnapshot());
 window.hubApi.onDaemonTick(() => refreshSnapshot());
+setInterval(() => { if (currentSnapshot) renderAccounts(); }, 30000);
 
 refreshSnapshot();

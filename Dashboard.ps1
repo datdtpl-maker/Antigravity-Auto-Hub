@@ -2,8 +2,43 @@
 $script:HubText=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'DashboardText.vi.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 function Get-HubText { param([string]$Key) return [string]$script:HubText.$Key }
 
+function Format-HubShortCountdown {
+    param([string]$ResetAt)
+    $parsed=[datetimeoffset]::MinValue
+    if(-not $ResetAt -or -not [datetimeoffset]::TryParse($ResetAt,[ref]$parsed)){ return '' }
+    $diff=$parsed.ToUniversalTime() - [datetime]::UtcNow
+    if($diff.TotalMinutes -le -5){ return '' }
+    if($diff.TotalSeconds -le 0){ return '0m' }
+    if($diff.TotalDays -ge 1){
+        $d=[int][math]::Floor($diff.TotalDays);$h=$diff.Hours
+        return $(if($h -gt 0){"${d}d ${h}h"}else{"${d}d"})
+    }
+    if($diff.TotalHours -ge 1){
+        $h=[int][math]::Floor($diff.TotalHours);$m=$diff.Minutes
+        return $(if($m -gt 0){"${h}h ${m}m"}else{"${h}h"})
+    }
+    if($diff.TotalMinutes -ge 1){ return "$([int][math]::Floor($diff.TotalMinutes))m" }
+    return '<1m'
+}
+
+function Get-HubGroupResetAt {
+    param($Account,[string]$GroupPattern,[string]$WindowPattern,[string]$ExcludePattern='orchestrator|argon')
+    $best=$null;$bestRaw=''
+    foreach($g in @($Account.QuotaGroups)){
+        if(-not $g.ResetAt){ continue }
+        if($GroupPattern -and $g.Name -notmatch $GroupPattern){ continue }
+        if($ExcludePattern -and $g.Name -match $ExcludePattern){ continue }
+        if($WindowPattern -and $g.Window -notmatch $WindowPattern){ continue }
+        $parsed=[datetimeoffset]::MinValue
+        if([datetimeoffset]::TryParse([string]$g.ResetAt,[ref]$parsed)){
+            if($null -eq $best -or $parsed -lt $best){ $best=$parsed;$bestRaw=[string]$g.ResetAt }
+        }
+    }
+    return $bestRaw
+}
+
 function New-HubQuotaRing {
-    param([double]$Fraction=-1,[string]$Hint='',[string]$Status='Unknown')
+    param([double]$Fraction=-1,[string]$Hint='',[string]$Status='Unknown',[string]$ResetAt='')
     $known=$Status -eq 'Available' -and $Fraction -ge 0 -and $Fraction -le 1 -and -not [double]::IsNaN($Fraction)
     $geometry='M 24,4'
     if($known -and $Fraction -ge 1){$geometry='M 24,4 A 20,20 0 1 1 24,44 A 20,20 0 1 1 24,4'}
@@ -13,7 +48,10 @@ function New-HubQuotaRing {
         $geometry=[string]::Format([Globalization.CultureInfo]::InvariantCulture,'M 24,4 A 20,20 0 {0} 1 {1:0.####},{2:0.####}',[int]($Fraction -gt .5),$endX,$endY)
     }
     $text=if($known){'{0:0.#}%' -f ($Fraction*100)}else{[string][char]0x2014}
-    [pscustomobject]@{Text=$text;Value=$(if($known){$Fraction*100}else{-1});Geometry=$geometry;Hint=$Hint;Accessible="$text. $Hint";Dash=$(if($known){'1,0'}else{'2,2'});Color=$(if(-not $known){'#64748B'}elseif($Fraction -le .10){'#B42318'}elseif($Fraction -le .20){'#9A6700'}else{'#087F73'})}
+    $resetText=if($known -and $ResetAt){Format-HubShortCountdown $ResetAt}else{''}
+    $resetVis=if($resetText){'Visible'}else{'Collapsed'}
+    $resetColor=if(-not $known){'#64748B'}elseif($Fraction -le .10){'#B42318'}elseif($Fraction -le .20){'#9A6700'}else{'#64748B'}
+    [pscustomobject]@{Text=$text;Value=$(if($known){$Fraction*100}else{-1});Geometry=$geometry;Hint=$Hint;Accessible="$text. $Hint";Dash=$(if($known){'1,0'}else{'2,2'});Color=$(if(-not $known){'#64748B'}elseif($Fraction -le .10){'#B42318'}elseif($Fraction -le .20){'#9A6700'}else{'#087F73'});ResetAt=$ResetAt;ResetText=$resetText;ResetVisibility=$resetVis;ResetColor=$resetColor}
 }
 
 function Format-HubQuotaReset {
@@ -23,7 +61,8 @@ function Format-HubQuotaReset {
         $local=$parsed.ToLocalTime().ToString('dd/MM HH:mm')
         $diff=$parsed.ToUniversalTime() - [datetime]::UtcNow
         if($diff.TotalMinutes -le 0){ return (Get-HubText ResetSoon) }
-        $cd=if($diff.TotalDays -ge 1){'{0}n {1}g' -f [int][math]::Floor($diff.TotalDays),$diff.Hours}elseif($diff.TotalHours -ge 1){'{0}g {1}p' -f [int][math]::Floor($diff.TotalHours),$diff.Minutes}else{'{0}p' -f [math]::Max(1,[int][math]::Floor($diff.TotalMinutes))}
+        $cd=Format-HubShortCountdown $ResetAt
+        if(-not $cd){ $cd='<1m' }
         return ((Get-HubText ResetCountdown) -f $cd,$local)
     }
     return Get-HubText ResetUnknown
@@ -47,7 +86,12 @@ function Get-HubModelRing {
     if($Family -eq 'Argon' -and -not $variants.Count -and $Account.Success -and $null -ne $Account.ArgonWeekly -and $Account.ArgonWeekly -ge 0){
         $fraction=[double]$Account.ArgonWeekly;$status='Available';$lines=@((Get-HubText ArgonSummaryHint))
     }
-    New-HubQuotaRing $fraction ($lines -join "`n") $status
+    $ringResetAt=''
+    if($Family -in @('Opus','Sonnet','GptOss') -and $status -eq 'Available' -and $fraction -lt 0.9995){
+        $ringResetAt=Get-HubGroupResetAt $Account '(?i)claude|gpt' '(?i)^5h$' ''
+        if(-not $ringResetAt){ $ringResetAt=Get-HubGroupResetAt $Account '(?i)claude|gpt' '(?i)^(week|weekly|7d)$' '' }
+    }
+    New-HubQuotaRing $fraction ($lines -join "`n") $status $ringResetAt
 }
 
 function Get-HubQuotaDetails {
@@ -98,11 +142,26 @@ function ConvertTo-HubAccount {
     $argonHint=if($known -and $Account.ArgonStatus -eq 'Disabled'){Get-HubText ArgonDisabledHint}elseif($hasArgon -and $Account.ArgonQuotaSource -eq 'ModelCatalog'){Get-HubText ArgonModelHint}elseif($hasArgon){Get-HubText ArgonSummaryHint}else{Get-HubText ArgonUnknownHint}
     $planText=if($Account.Plan -in @('Free','Pro','Ultra')){[string]$Account.Plan}else{Get-HubText PlanUnknown}
     $planHint=if($Account.PlanSource -eq 'PaidTier'){Get-HubText PlanPaidHint}elseif($Account.PlanSource -eq 'CurrentTier'){Get-HubText PlanCurrentHint}else{Get-HubText PlanUnknownHint}
+    $fiveResetAt=if($known){Get-HubGroupResetAt $Account '(?i)gemini' '(?i)^5h$'}else{''}
+    if($known -and -not $fiveResetAt -and $Account.Gemini5H -lt 0.9995){
+        $bestM=$null
+        foreach($m in @($Account.ModelQuotas)){
+            if($m.Family -in @('Neon','Carbon','Helium','Hydrogen','Flash') -and $m.ResetAt){
+                $p=[datetimeoffset]::MinValue
+                if([datetimeoffset]::TryParse([string]$m.ResetAt,[ref]$p) -and ($null -eq $bestM -or $p -lt $bestM)){$bestM=$p;$fiveResetAt=[string]$m.ResetAt}
+            }
+        }
+    }
+    $weekResetAt=if($known){Get-HubGroupResetAt $Account '(?i)gemini' '(?i)^(week|weekly|7d)$'}else{''}
+    $fiveHint=((Get-HubText FiveAccessible) -f $fiveText)
+    if($fiveResetAt){$fiveHint+="`n$(Format-HubQuotaReset $fiveResetAt)"}
+    $weekHint=((Get-HubText WeekAccessible) -f $weekText)
+    if($weekResetAt){$weekHint+="`n$(Format-HubQuotaReset $weekResetAt)"}
     [pscustomobject]@{
         AccountName=$Account.AccountName;Email=$Account.Email;TokenPath=$Account.TokenPath
         PlanText=$planText;PlanHint=$planHint
-        FiveRing=(New-HubQuotaRing $(if($known){$Account.Gemini5H}else{-1}) ((Get-HubText FiveAccessible) -f $fiveText) $(if($known){'Available'}else{'Unknown'}))
-        WeekRing=(New-HubQuotaRing $(if($known){$Account.GeminiWeekly}else{-1}) ((Get-HubText WeekAccessible) -f $weekText) $(if($known){'Available'}else{'Unknown'}))
+        FiveRing=(New-HubQuotaRing $(if($known){$Account.Gemini5H}else{-1}) $fiveHint $(if($known){'Available'}else{'Unknown'}) $fiveResetAt)
+        WeekRing=(New-HubQuotaRing $(if($known){$Account.GeminiWeekly}else{-1}) $weekHint $(if($known){'Available'}else{'Unknown'}) $weekResetAt)
         FlashRing=(Get-HubModelRing $Account 'Flash');ArgonRing=(Get-HubModelRing $Account 'Argon')
         NeonRing=(Get-HubModelRing $Account 'Neon')
         HeliumRing=(Get-HubModelRing $Account 'Helium')
@@ -207,6 +266,7 @@ function Update-HubAccountView {
 
 function Set-HubSnapshot {
     param($Snapshot)
+    $script:HubLastSnapshot=$Snapshot
     $script:HubAccounts=@($Snapshot.Accounts | ForEach-Object {ConvertTo-HubAccount $_ $Snapshot.Email $Snapshot.SelectedModel} | Sort-Object @{Expression='IsActive';Descending=$true},AccountName)
     $window.FindName('StatTotal').Text=[string]$script:HubAccounts.Count
     $window.FindName('StatReady').Text=[string]@($script:HubAccounts | Where-Object StateKey -eq Ready).Count
@@ -888,9 +948,15 @@ function Initialize-HubDashboard {
     $script:HubTimer=[Windows.Threading.DispatcherTimer]::new()
     $script:HubTimer.Interval=[timespan]::FromMilliseconds(250)
     $script:HubLogTick=Get-Date
+    $script:HubCountdownTick=Get-Date
     $script:HubTimer.Add_Tick({
         Complete-HubRefresh
         if(((Get-Date)-$script:HubLogTick).TotalSeconds -ge 5){Update-HubHistory;$script:HubLogTick=Get-Date}
+        if(-not $Preview -and $script:HubLastSnapshot -and ((Get-Date)-$script:HubCountdownTick).TotalSeconds -ge 30){
+            $script:HubCountdownTick=Get-Date
+            $script:HubAccounts=@($script:HubLastSnapshot.Accounts | ForEach-Object {ConvertTo-HubAccount $_ $script:HubLastSnapshot.Email $script:HubLastSnapshot.SelectedModel} | Sort-Object @{Expression='IsActive';Descending=$true},AccountName)
+            Update-HubAccountView
+        }
         $selection=$window.FindName('RefreshInterval').SelectedItem
         $interval=if($selection){[int]$selection.Tag}else{30}
         if(-not $Preview -and -not $script:HubWorker -and -not $script:loginProtection -and ($script:HubRefreshQueued -or ($interval -gt 0 -and ((Get-Date)-$script:HubLastRefresh).TotalSeconds -ge $interval))){Load-Accounts-UI}
