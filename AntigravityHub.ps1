@@ -141,7 +141,21 @@ function Complete-AccountLogin {
         if ($script:activeLoginTimer) { $script:activeLoginTimer.Stop() }
         if ($script:loginSession) { $script:loginSession.Dispose() }
         if ($script:loginSnapshotReady) {
-            if ((Get-StoredCredential) -cne $script:loginOldCredential) {
+            if ($script:loginOldTargetsReady -and ('WinCred' -as [type])) {
+                foreach ($entry in @(
+                    @{ Target = 'gemini:antigravity'; Old = $script:loginOldStdCred },
+                    @{ Target = 'gemini:antigravity-unified'; Old = $script:loginOldUniCred }
+                )) {
+                    $cur = [WinCred]::Read($entry.Target)
+                    if ($cur -cne $entry.Old) {
+                        if ($entry.Old) {
+                            if (-not [WinCred]::Write($entry.Target, 'antigravity', $entry.Old)) { throw 'LoginRestoreFailed' }
+                        } else {
+                            if (-not [WinCred]::Delete($entry.Target)) { throw 'LoginRestoreFailed' }
+                        }
+                    }
+                }
+            } elseif ((Get-StoredCredential) -cne $script:loginOldCredential) {
                 if ($script:loginOldCredential) { Restore-StoredCredential $script:loginOldCredential }
                 else {
                     $d1 = [WinCred]::Delete('gemini:antigravity')
@@ -162,6 +176,7 @@ function Complete-AccountLogin {
         $script:loginProtection.Dispose()
         $script:loginProtection=$null; $script:loginSnapshotReady=$false
         $script:loginOldCredential=$null; $script:loginOldFallback=$null
+        $script:loginOldTargetsReady=$false; $script:loginOldStdCred=$null; $script:loginOldUniCred=$null
         $script:loginSession=$null; $script:activeLoginTempDir=$null
         $accountsContainer.IsEnabled=$true; $btnAddAccount.IsEnabled=$true; $btnSaveCurrent.IsEnabled=$true
         $btnAddAccount.Content = "+ Th$([char]0x00EA)m T$([char]0x00E0)i Kho$([char]0x1EA3)n M$([char]0x1EDB)i"
@@ -215,6 +230,13 @@ $btnAddAccount.Add_Click({
     $script:loginProtection=$loginLock
     try {
         $script:loginSnapshotReady=$false
+        $script:loginOldTargetsReady=$false
+        $script:loginOldStdCred=$null; $script:loginOldUniCred=$null
+        if ('WinCred' -as [type]) {
+            $script:loginOldStdCred=[WinCred]::Read('gemini:antigravity')
+            $script:loginOldUniCred=[WinCred]::Read('gemini:antigravity-unified')
+            $script:loginOldTargetsReady=$true
+        }
         $script:loginOldCredential=Get-StoredCredential
         $script:loginOldFallback=$null
         if (Test-Path -LiteralPath $geminiTokenPath) { $script:loginOldFallback=[IO.File]::ReadAllText($geminiTokenPath) }

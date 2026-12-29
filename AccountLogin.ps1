@@ -213,15 +213,37 @@ function Get-AccountLoginProgress {
 
 function Get-AccountLoginTokenCandidates {
     param([string]$TempDirectory, [string]$FallbackPath)
-    # Read only the helper's documented token filename, never arbitrary profile files.
-    foreach ($path in @((Join-Path $TempDirectory 'jetski-standalone-oauth-token'),
-                       (Join-Path $TempDirectory 'app\jetski-standalone-oauth-token'),$FallbackPath)) {
+    # Read only the helper's documented token filenames, never arbitrary profile files.
+    $paths = @(
+        (Join-Path $TempDirectory 'jetski-standalone-oauth-token'),
+        (Join-Path $TempDirectory 'jetski-standalone-oauth-token-unified'),
+        (Join-Path $TempDirectory 'app\jetski-standalone-oauth-token'),
+        (Join-Path $TempDirectory 'app\jetski-standalone-oauth-token-unified'),
+        $FallbackPath
+    )
+    if ($FallbackPath) {
+        $fbDir = Split-Path -Parent $FallbackPath
+        if ($fbDir) {
+            $fbUni = Join-Path $fbDir 'jetski-standalone-oauth-token-unified'
+            if ($fbUni -ine $FallbackPath) { $paths += $fbUni }
+        }
+    }
+    foreach ($path in $paths) {
         if ($path -and (Test-Path -LiteralPath $path)) {
             try { [IO.File]::ReadAllText($path) } catch {}
         }
     }
     $stored=Get-StoredCredential
     if ($stored) { $stored }
+    $cmdInfo = Get-Command Get-StoredCredential -ErrorAction SilentlyContinue
+    if (('WinCred' -as [type]) -and $cmdInfo -and $cmdInfo.ScriptBlock -and $cmdInfo.ScriptBlock.File -and ($cmdInfo.ScriptBlock.File -like '*RotationCore.ps1')) {
+        foreach ($target in @('gemini:antigravity', 'gemini:antigravity-unified')) {
+            try {
+                $val = [WinCred]::Read($target)
+                if ($val -and $val -cne $stored) { $val }
+            } catch {}
+        }
+    }
 }
 
 function Get-VerifiedAccountLoginToken {

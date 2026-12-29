@@ -72,6 +72,19 @@ public class WinCred {
         return null;
     }
 
+    public static long ReadLastWritten(string target) {
+        IntPtr credPtr;
+        if (CredRead(target, 1, 0, out credPtr)) {
+            try {
+                CREDENTIAL cred = (CREDENTIAL)Marshal.PtrToStructure(credPtr, typeof(CREDENTIAL));
+                return ((long)cred.LastWritten.dwHighDateTime << 32) | (uint)cred.LastWritten.dwLowDateTime;
+            } finally {
+                CredFree(credPtr);
+            }
+        }
+        return 0;
+    }
+
     public static bool Write(string target, string userName, string secret) {
         byte[] b = Encoding.UTF8.GetBytes(secret);
         IntPtr ptr = Marshal.AllocHGlobal(b.Length);

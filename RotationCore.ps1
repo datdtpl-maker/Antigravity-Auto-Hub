@@ -6,13 +6,13 @@ function Get-RefreshToken {
 }
 
 function Get-UnifiedOAuthPair {
-    param([string]$RefreshToken = '')
-    if ($script:UnifiedClientId -and $script:UnifiedClientSecret) {
+    param([string]$RefreshToken = '', [switch]$ForceScan)
+    if (-not $ForceScan -and $script:UnifiedClientId -and $script:UnifiedClientSecret) {
         return [pscustomobject]@{ ClientId = $script:UnifiedClientId; ClientSecret = $script:UnifiedClientSecret }
     }
     $configRoot = if ($baseDir) { $baseDir } else { $PSScriptRoot }
     $uniPath = if ($configRoot) { Join-Path $configRoot 'oauth.unified.clixml' } else { $null }
-    if ($uniPath -and (Test-Path -LiteralPath $uniPath)) {
+    if (-not $ForceScan -and $uniPath -and (Test-Path -LiteralPath $uniPath)) {
         try {
             $cfg = Import-Clixml -LiteralPath $uniPath -ErrorAction Stop
             if ($cfg -is [pscredential]) {
@@ -113,8 +113,8 @@ function Get-FreshToken {
             }
         } catch { $lastErr = $_ }
     }
-    if (-not $response -and -not $uniPair) {
-        $discovered = Get-UnifiedOAuthPair -RefreshToken $refresh
+    if (-not $response) {
+        $discovered = Get-UnifiedOAuthPair -RefreshToken $refresh -ForceScan:([bool]$uniPair)
         if ($discovered) {
             $response = Invoke-RestMethod -Uri 'https://oauth2.googleapis.com/token' -Method Post -Body @{
                 client_id=$discovered.ClientId; client_secret=$discovered.ClientSecret
@@ -410,8 +410,15 @@ function Set-StoredCredential {
 
 function Get-StoredCredential {
     $u = [WinCred]::Read('gemini:antigravity-unified')
+    $s = [WinCred]::Read('gemini:antigravity')
+    if ($u -and $s) {
+        $tU = [WinCred]::ReadLastWritten('gemini:antigravity-unified')
+        $tS = [WinCred]::ReadLastWritten('gemini:antigravity')
+        if ($tS -gt $tU) { return $s }
+        return $u
+    }
     if ($u) { return $u }
-    return [WinCred]::Read('gemini:antigravity')
+    return $s
 }
 
 function Get-CredentialEmail {

@@ -6,7 +6,7 @@ const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
 const { ACCOUNTS_DIR, sanitizeAccountName, writeAtomicText, writeRotatorLog } = require('./storage');
-const { getStoredCredential, setStoredCredential } = require('./keychain');
+const { getStoredCredential, getAllStoredCredentials, setStoredCredential } = require('./keychain');
 const { findMacLanguageServer, getCredentialEmail } = require('./oauth');
 
 function extractAuthUrl(line) {
@@ -131,13 +131,24 @@ async function startInteractiveAccountLogin(openExternalUrl) {
 
     await loginPromise;
 
-    // Read new credential from tempDir or Keychain
-    const tempTokenPath = path.join(tempDir, 'jetski-standalone-oauth-token');
+    // Read new credential from tempDir or Keychain (both classic and unified names)
+    const candidateFiles = [
+      path.join(tempDir, 'jetski-standalone-oauth-token'),
+      path.join(tempDir, 'jetski-standalone-oauth-token-unified'),
+      path.join(tempDir, 'app', 'jetski-standalone-oauth-token'),
+      path.join(tempDir, 'app', 'jetski-standalone-oauth-token-unified')
+    ];
     let newRaw = null;
-    if (fs.existsSync(tempTokenPath)) {
-      newRaw = fs.readFileSync(tempTokenPath, 'utf8').trim();
+    for (const f of candidateFiles) {
+      if (fs.existsSync(f)) {
+        const t = fs.readFileSync(f, 'utf8').trim();
+        if (t) { newRaw = t; break; }
+      }
     }
-    if (!newRaw) newRaw = getStoredCredential();
+    if (!newRaw) {
+      const storedAll = getAllStoredCredentials();
+      newRaw = storedAll.find((c) => c !== oldCredential) || storedAll[0] || getStoredCredential();
+    }
     if (!newRaw) throw new Error('Không đọc được token sau khi đăng nhập.');
 
     const newEmail = await getCredentialEmail(newRaw);

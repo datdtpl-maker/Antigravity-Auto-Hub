@@ -142,6 +142,10 @@ try {
     function Get-StoredCredential {$script:stored}
     $candidates=@(Get-AccountLoginTokenCandidates $fixture $fallback)
     Assert ($candidates.Count -eq 3 -and $candidates[0] -eq $new) 'Read nested helper token and shared fallback plus unchanged keyring'
+    $uni='{"token":{"access_token":"uni","refresh_token":"fixture-uni"}}'
+    [IO.File]::WriteAllText((Join-Path $fixture 'app\jetski-standalone-oauth-token-unified'),$uni)
+    $candidatesUni=@(Get-AccountLoginTokenCandidates $fixture $fallback)
+    Assert ($candidatesUni.Count -eq 4 -and ($candidatesUni -contains $uni)) 'Read unified helper token filename alongside classic token'
 } finally {
     $resolved=[IO.Path]::GetFullPath($fixture)
     if($resolved.StartsWith([IO.Path]::GetFullPath((Join-Path $repo 'work'))+'\') -and [IO.Path]::GetFileName($resolved) -match '^login-token-test-[a-f0-9]{32}$'){Remove-Item -LiteralPath $resolved -Recurse -Force}

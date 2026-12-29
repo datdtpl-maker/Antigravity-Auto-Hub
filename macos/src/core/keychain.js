@@ -5,6 +5,7 @@ const { STANDALONE_TOKEN_PATH, writeAtomicText } = require('./storage');
 
 const KEYCHAIN_SERVICES = [
   'gemini:antigravity-unified',
+  'gemini:antigravity',
   'antigravity-unified',
   'jetski-standalone-oauth-token',
   'antigravity-jetski-standalone-oauth-token'
@@ -69,9 +70,28 @@ function setStoredCredential(jsonText) {
   writeAtomicText(STANDALONE_TOKEN_PATH, clean, 0o600);
   // Sync into macOS Keychain if running on macOS
   if (isMac()) {
-    writeKeychainService(KEYCHAIN_SERVICES[0], clean);
+    writeKeychainService('gemini:antigravity', clean);
+    writeKeychainService('gemini:antigravity-unified', clean);
   }
   return true;
+}
+
+function getAllStoredCredentials() {
+  const out = [];
+  const seen = new Set();
+  for (const svc of KEYCHAIN_SERVICES) {
+    const val = readKeychainService(svc);
+    if (val && !seen.has(val)) { seen.add(val); out.push(val); }
+  }
+  for (const filePath of [STANDALONE_TOKEN_PATH, `${STANDALONE_TOKEN_PATH}-unified`]) {
+    if (fs.existsSync(filePath)) {
+      try {
+        const text = fs.readFileSync(filePath, 'utf8').trim();
+        if (text && !seen.has(text)) { seen.add(text); out.push(text); }
+      } catch { /* ignore */ }
+    }
+  }
+  return out;
 }
 
 function getRefreshToken(tokenObj) {
@@ -83,6 +103,7 @@ function getRefreshToken(tokenObj) {
 
 module.exports = {
   getStoredCredential,
+  getAllStoredCredentials,
   setStoredCredential,
   getRefreshToken,
   STANDALONE_TOKEN_PATH
